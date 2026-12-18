@@ -1,0 +1,62 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoltPilot · 安全裕量与测点</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#f1f6f5;color:#153853;font:16px/1.75 "Microsoft YaHei",sans-serif;max-width:990px;padding:24px 16px}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(24px,4vw,36px)}h2{font-size:20px}
+section{background:#fff;border-radius:13px;border:1px solid #d7e4e3;padding:clamp(15px,3vw,28px);margin:18px 0}
+p,small{color:#526e83}b{color:#007869}.row{display:flex;flex-wrap:wrap;gap:15px;margin:10px 0}.row>*{flex:1 1 200px}
+select,input,button{border:1px solid #b8cdd4;accent-color:#007869;border-radius:7px;background:#fff;color:#153853;padding:6px;font:inherit}
+select,input{width:100%}button{cursor:pointer;padding:6px 12px}button:hover{background:#e8f5f1}
+#steps button{margin:3px;font-size:14px}#steps .active{background:#153853;color:white}
+#result{background:#e7f5f0;color:#006c60;padding:15px;border-radius:9px;font-size:21px;font-weight:bold;margin:18px 0}
+#result.bad{background:#feefe7;color:#a73f1d}
+#bar{height:18px;background:#eef4f7;margin:14px 0;position:relative;display:flex}#bar b{position:absolute;border-left:3px solid #151d22;top:-6px;height:30px}
+.card{background:#f3f7f8;padding:12px;border-radius:9px}#pair{border-left:3px solid #007869;padding:6px 14px;margin-top:18px}
+</style>
+<body><b>VOLTPILOT　/　研究备忘录 05</b><h1>离安全边界还有多少瓦？</h1>
+<p>欧洲城乡实网模型与历史电表曲线。新增负荷统一选 A 或 B，决策时刻未知。选择场景后可逐瓦检查临界点。</p>
+<section><div class="row"><label>台区<select id="net"></select></label><label>新增负荷位置<select id="style"><option value="remote">远端集中</option><option value="spread">各挂载点等分</option><option value="head">变压器低压端</option></select></label>
+<label>量测与误差半宽<select id="err"></select></label></div>
+<p id="meta"></p><h2>新增功率　<span id="kw"></span></h2>
+<input id="power" type="range" aria-label="新增功率" min="0" step="1">
+<div id="bar"></div><div id="steps"></div>
+<div id="result"></div>
+<div class="row"><div class="card" id="plan"></div><div class="card" id="limit"></div></div><div id="pair"></div></section>
+<section><h2>如何读这张图</h2>
+<p>滑块聚焦临界区间。点击下方区间按钮可跳到第一个瓦点。黑线代表当前请求。背景依次可能有灰色零测点、绿色一个、蓝色两个、紫色三个、橙色全网不足。每个功率点允许单独选址。</p>
+<p>全网不足时，即使读取当前量测类型的所有通道，也存在共同读数对应相反的唯一安全动作。物理无解时，至少一个小时 A、B 都越界。误差为独立有界闭区间，站点均读取三相幅值。</p>
+<small>边界取 1 W 网格。仅使用该台区的有限历史样本。热限按变压器铭牌推算，未认证逐线载流量。仅供研究。数据来自 <a href="https://data.mendeley.com/datasets/gspyzvvrhm/1">Tegene 等，CC BY 4.0</a>，经台区拆分与情景计算。</small></section>
+<script>
+const data=__DATA__, el=id=>document.getElementById(id)
+const colors=["#d6e4ea","#007869","#41629d","#8256a3","#b44c22"]
+const options=[...new Set(data.map(q=>q.name))]
+el("net").innerHTML=options.map(s=>'<option value="'+s+'">'+s.replace("Rural_","乡村 ").replace("Urban_","城市 ")+'</option>').join("")
+el("err").innerHTML=data[0].levels.map((q,i)=>'<option value="'+i+'">'+(q.sensor==="v"?"电压 ±"+q.err*1000+"‰":"电流 ±"+q.err+" A")+'</option>').join("")
+el("net").value="Urban_T31614";el("err").value="4";el("style").value="remote"
+function row(){return data.find(r=>r.name===el("net").value&&r.style===el("style").value)}
+function jump(x){el("power").value=x;draw()}
+function setup(){
+ const r=row(),z=r.zero
+ el("power").max=r.end
+ el("power").min=Math.max(0,z-Math.max(100,Math.ceil(.25*(r.end-z))))
+ el("power").value=r.end-1
+ draw()
+}
+function draw(){
+ const r=row(),q=r.levels[+el("err").value],p=+el("power").value
+ const s=q.designs.filter(x=>x.start<=p).pop(),k=s.cost,lo=+el("power").min
+ const physical=p>=r.end
+ el("meta").textContent=r.n+" 个母线 · "+r.customers+" 条负荷曲线 · "+r.kva+" kVA · "+r.fail.length+" 个小时样本"
+ el("kw").textContent=(p/1000).toFixed(3)+" kW"
+ el("steps").innerHTML=q.steps.map(([v,t],j)=>'<button class="'+(v<=p&&p<(q.steps[j+1]?.[0]??r.end)?"active":"")+'" onclick="jump('+Math.max(lo,v)+')">'+(v?(v/1000).toFixed(3)+" kW 起":"起始段")+" · "+(t==null?"全网不足":t+" 点")+"</button>").join("")+'<button onclick="jump('+r.end+')">首次物理无解</button>'
+ el("bar").innerHTML=q.steps.map(([v,t],j)=>'<span style="width:'+100*((q.steps[j+1]?.[0]??r.end)-Math.max(lo,v))/(r.end-lo)+'%;background:'+colors[t??4]+'"></span>').join("")+'<b style="left:'+100*(p-lo)/(r.end-lo)+'%"></b>'
+ el("result").className=physical||k==null?"bad":""
+ el("result").textContent=physical?"物理无解":k==null?"全网读数仍有歧义":k===0?"固定选相即可":"最少需要 "+k+" 个测点"
+ el("plan").textContent=physical?"第 "+r.hour+" 个小时两相都越界":k==null?"该类表计在当前误差下不足":k===0?"可固定接 "+["A","B"].filter((_,j)=>r.fail.every(h=>h[j]>p)).join(" 或 ")+" 相":(q.sensor==="v"?"母线编号　":"进线下游母线（根对应变压器）　")+s.sites.map(i=>r.buses[i]).join("、")
+ el("limit").textContent="距首次物理无解还有 "+(r.end-p)+" W。边界由"+({thermal:"变压器相电流",high:"过电压",low:"欠电压"}[r.reason])+"约束触发。"
+ el("pair").textContent=physical?"增加量测无法改变此处的物理约束。":!s.pair?"各小时至少共享一个安全动作。":"触发当前配置变化的样本为第 "+s.pair[0]+" 小时（只能 A）和第 "+s.pair[1]+" 小时（只能 B）。全网最大读数差的一半为 "+(q.sensor==="v"?(s.full_gap*1000).toFixed(4)+"‰":s.full_gap.toFixed(4)+" A")+"。"
+ return physical?"physical":k
+}
+el("net").onchange=el("style").onchange=setup
+el("err").onchange=el("power").oninput=draw
+setup()
+</script></body></html>

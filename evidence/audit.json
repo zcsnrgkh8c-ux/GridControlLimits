@@ -1,0 +1,13 @@
+{
+ "groups": 392,
+ "observations": 49432,
+ "frontier": 437,
+ "background_uncertified": 2,
+ "changes_check": {
+  "stage05": 48,
+  "stage10": 192,
+  "changes": 40,
+  "max_pu": 4.9393822365573214e-11,
+  "max_A": 1.0250801096844953e-07
+ }
+}

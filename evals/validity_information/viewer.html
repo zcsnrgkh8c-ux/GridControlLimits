@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoltPilot · 规则有效期与单表预警</title>
+<style>
+*{box-sizing:border-box}body{max-width:1000px;margin:auto;padding:24px 16px;background:#eff4f5;color:#143953;font:16px/1.65 "Microsoft YaHei",sans-serif}section{margin:18px 0;padding:clamp(15px,3vw,28px);background:white;border-radius:14px;border:1px solid #d1e0e1}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(24px,4.4vw,36px)}h2{font-size:21px}small,p{color:#536e82}b{color:#00776b}
+select{max-width:100%;width:100%;border:1px solid #b6c7d2;background:white;color:#143953;border-radius:7px;padding:8px;font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:14px;margin:15px 0}.row>*{flex:1 1 210px}.card{padding:12px 16px;background:#f3f6f8;border-radius:9px}
+#status{padding:13px;background:#e1f3ec;border-left:3px solid #00776b;font-weight:bold;margin:12px 0}
+#grid{overflow-x:auto}table{width:100%;white-space:nowrap;font-size:14px;border-collapse:collapse}td,th{padding:7px;text-align:center;border-bottom:1px solid #d9e6e6}
+tr.bad{background:#ffebe1;color:#a33b1b}tr.after{color:#778e9e}.flag{font-weight:bold;color:#bb5417}a{color:#00756b}
+</style><body>
+<b>VOLTPILOT　/　研究备忘录 07</b><h1>原有规则还能用多久？</h1>
+<p>96 个独立切分的留出场景。上半部分是整组可能工况的保证，下半部分是一条具体模拟轨迹。</p>
+<section>
+<label>台区 · 接入位置 · 留出时段<select id="pick"></select></label>
+<div id="status"></div><p id="desc"></p><div class="row" id="bounds"></div>
+<small>数字为窗口内首次可能失效的小时，不是剩余天数。规则允许更换时，仍要求同一条无时钟规则覆盖从开窗至当前的所有状态。负荷 ±1%，线路电阻 0 至 +4%，仪表误差 ±1‰。</small>
+</section><section>
+<h2>逐小时回放</h2>
+<div class="row"><label>单表预警方式<select id="method"><option value="1">偏离额定值</option><option value="0">偏离历史读数</option><option value="2">相邻突变</option><option value="3">连续两次偏离历史</option></select></label>
+<label>提前窗口<select id="h"><option value="3">未来 3 小时</option><option value="1">未来 1 小时</option></select></label></div>
+<p id="lead"></p>
+<div id="grid"></div>
+<small>电压为可见读数。控制是否成功由事后潮流核验。首次失效时及以后不计预警，无失效时末尾不足预测长度的观测不评分。各小时独立测试接入，失效后数据仅供回放。</small>
+</section>
+<section><h2>附加对照　/　设计时的漂移压力试验</h2><p id="clock"></p>
+<small>从设计窗出发，负荷半径从 1% 增至 5%，低压电阻增加上限从 0 增至 4%，仪表误差从 1‰ 增至 2‰。仅在指定漂移速率下成立，不能直接当作上方真实时段的预测。</small></section>
+<small>数据来自 <a href="https://data.mendeley.com/datasets/gspyzvvrhm/1">Tegene 等，Mendeley Data v1，CC BY 4.0</a>。采用变压器铭牌限流代理。研究仿真，不用于现场控制。</small>
+<script>
+const data=__DATA__,el=k=>document.getElementById(k)
+const msg={safe:"原规则可覆盖整窗",update:"只需重算原表上的规则",add:"原测点不足，换点或增加量测",physical:"存在物理无解状态",unresolved:"证据不足，尚不能确定处置方式"}
+el("pick").innerHTML=data.map(({a},i)=>'<option value="'+i+'">'+a.net.replace("Urban_","城市 ").replace("Rural_","乡村 ")+" · "+(a.style==="remote"?"远端":"首端")+" · 第 "+a.first+"–"+a.last+" 小时 · "+msg[a.status]+"</option>").join("")
+el("pick").value=data.findIndex(q=>q.a.status==="add");el("method").value="1";el("h").value="3"
+function interval(r,k,n){
+ let l=r[k+"_lo"],u=r[k+"_hi"]
+ return l>n?"整段可保证":u>n?"最早第 "+l+" 小时，上界未定":l===u?"第 "+l+" 小时":"第 "+l+"–"+u+" 小时"
+}
+function draw(){
+ const {a,b,c}=data[+el("pick").value],m=+el("method").value,h=+el("h").value
+ el("status").textContent=msg[a.status]+(a.alternate?"。可改为母线 "+a.alternate+" 单表。":"")
+ el("desc").textContent="原表母线 "+a.site+"，请求 "+(a.watts/1000).toFixed(3)+" kW。"+(a.status==="physical"?"有些允许状态下两相都会越界，须调整请求或其他物理条件。":"")
+ const keys=["rule","sensor","physical"],names=["冻结原规则","原测点允许换规则","知道物理状态"]
+ el("bounds").innerHTML=keys.map((k,j)=>'<div class="card">'+names[j]+"<br><b>"+interval(a,k,b.n)+"</b></div>").join("")
+ el("clock").textContent=keys.map((k,j)=>names[j]+"　"+interval(c,k,24)).join("　/　")
+ let end=b.event==null?b.n-h:b.event-1,alert=b.alerts[m]
+ let idx=alert.slice(0,end).findIndex((z,i)=>z&&i>=end-h)
+ el("lead").textContent=b.event==null?"本窗未发生失效，有 "+alert.slice(0,end).reduce((x,y)=>x+y,0)+" 次可评分误报。":"第 "+b.event+" 小时首次"+(b.kind==="wrong"?"误选，另一相安全。":"两相均不可行。")+(end===0?"开窗首小时无预警机会。":idx<0?"未在指定时间内预警。":"提前 "+(end-idx)+" 小时命中。")
+ let table='<table><tr><th>窗内小时</th><th>A 相 pu</th><th>B 相 pu</th><th>C 相 pu</th><th>指令</th><th>预警</th><th>事后安全相</th></tr>'
+ for(let i=0;i<b.n;i++){
+ let state=b.feasible[i].map((yes,j)=>yes?"AB"[j]:"").join("")||"无"
+ let action=i>=end?"不计分":!alert[i]?"—":b.event!=null&&i>=end-h?"命中":"误报"
+ table+='<tr class="'+(b.event===i+1?"bad":i>=end?"after":"")+'"><td>'+(i+1)+'</td>'+b.y[i].map(x=>'<td>'+x.toFixed(6)+'</td>').join("")+'<td>'+"AB"[b.actions[i]]+'</td><td class="'+(alert[i]&&i<end?"flag":"")+'">'+action+"</td><td>"+state+"</td></tr>"
+ }
+ el("grid").innerHTML=table+"</table>"
+ return b.event!=null&&idx>=0?end-idx:0
+}
+el("pick").onchange=el("method").onchange=el("h").onchange=draw;draw()
+</script></body></html>

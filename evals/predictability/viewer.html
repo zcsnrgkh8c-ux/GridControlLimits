@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电网安全控制的可预测性 · VoltPilot 09</title>
+<style>
+body{font:16px/1.65 "Microsoft YaHei",sans-serif;color:#143853;max-width:990px;margin:auto;padding:4vw;background:#f1f5f5}header{letter-spacing:2px;font-weight:bold;color:#006e63}h1{line-height:1.35}
+section{background:white;border-radius:12px;padding:20px;margin-top:18px}h2{font-size:19px;margin:0 0 14px}
+label{display:inline-grid;margin:5px 12px 12px 0;color:#476477;font-size:14px}
+select{font:inherit;padding:7px;border:1px solid #cad6d9;border-radius:6px;color:#173a51;background:white}
+#bar{display:flex;height:23px;overflow:hidden;border-radius:5px}
+#counts{display:flex;gap:2em;flex-wrap:wrap;font-weight:bold;margin:15px 0}
+small{color:#4c6374}a{color:#02685d}table{width:100%;text-align:left;font-size:14px}td,th{padding:5px}
+tr:nth-child(even){background:#eff5f7}progress{width:100%;accent-color:#176f7b}
+</style>
+<header>VOLTPILOT　/　09</header><h1>电网的未来能确定到什么程度？</h1>
+<p>12 个台区，每档 912 个请求起点。两张表对应不同的未来集合。<a href="report.pdf">阅读推导和盲测结果</a></p>
+<label>提前量（小时）<select id="h"><option>1</option><option>3</option></select></label>
+<section><h2>只允许档案内出现过的未来负荷</h2>
+<label>新增支路点<select id="k"><option>0</option><option>1</option><option>2</option><option>4</option></select></label>
+<label>历史读数<select id="L"><option>1</option><option>2</option><option>4</option></select></label>
+<label>小时变化预算<select id="speed"><option value="zero">零</option><option value="p50">设计中位数</option><option value="p90" selected>设计 P90</option><option value="max">设计最大值</option></select></label>
+<label>额外冲击<select id="shock"><option value="0">无</option><option value="0.01">额定 1%</option></select></label>
+<label>控制表误差半宽 pu<select id="eps"><option>0</option><option>0.0005</option><option selected>0.001</option><option>0.002</option></select></label>
+<div id="bar"></div><div id="counts"></div><p id="delta"></p><small>留出库事后计算。越界样本未受保证，类别占比不能解释成事故概率或盲测准确率。</small></section>
+<section><h2>允许历史之外的连续负荷变化</h2>
+<p>此表只随提前量改变。按设计期 P90 预算，假设看清当前全部负荷，列出已找到两种相反结局的起点数。其余起点没有证明一定安全。</p>
+<table><thead><tr><th>台区</th><th>起点</th><th>仅总预算</th><th>再限节点相别</th><th>局部受限占比</th></tr></thead><tbody id="rows"></tbody></table><p id="sum"></p>
+<small>每行合计首端与远端。仅总预算列包含档案中的冲突，局部受限列只计核实过单点增量上限的构造。</small></section>
+<script>
+const grid=__GRID__,bounds=__BOUNDS__,el=id=>document.getElementById(id),keys=['h','k','L','eps','shock','speed'];
+function draw(){
+const r=grid.find(q=>keys.every(k=>String(q[k])===el(k).value)),h=+el("h").value;
+const z=[["必然安全",r.safe,"#00776c"],["必然失效",r.fail,"#b74030"],["无法确定",r.mixed,"#8e6512"]];
+el("bar").innerHTML=z.map(([a,n,c])=>'<div style="width:'+n*100/r.n+'%;background:'+c+'"></div>').join('');
+el("counts").innerHTML=z.map(([a,n,c])=>'<span style="color:'+c+'">'+a+'　'+n+' / '+r.n+'</span>').join('');
+el("delta").textContent='若看清当前负荷，仍有 '+r.full_mixed+' 个起点无法确定。当前信息不足增加 '+(r.mixed-r.full_mixed)+' 个。实际后续超出预算 '+r.outside+' 个。';
+let all=0,local=0;
+el("rows").innerHTML=bounds.filter(q=>q.h===h&&q.local===0).map(q=>{
+const n=q.net.startsWith("Rural")?108:12,l=bounds.find(v=>v.h===h&&v.local===1&&v.net===q.net).lower;
+all+=q.lower;local+=l;
+return '<tr><td>'+q.net.slice(6)+'</td><td>'+n+'</td><td>'+q.lower+'</td><td>'+l+'</td><td><progress value="'+l+'" max="'+n+'"></progress></td></tr>'}).join('');
+el('sum').textContent='仅限总预算至少 '+all+' / 912，叠加局部约束至少 '+local+' / 912。';
+}
+for(const k of keys)el(k).onchange=draw;draw();
+</script></html>

@@ -1,0 +1,18 @@
+{
+  "outputs/fidelity/stage01.csv": "62a38294a9f69fa9678e2fdda558df2fda2a87e99b9fcc75f7680f145a08e62f",
+  "outputs/fidelity/stage05.csv": "109fc248956183cd53fdc43eb2a209b36a38b44197607df441085e4bfca07179",
+  "outputs/fidelity/stage09.csv": "f87c7bfa7751cf6bd510dfee98d3124b7dd27ede0503583170e1c091aee67bd0",
+  "outputs/stage10/allocations.json": "89d8b0ad2960be84b1b7c5706c1db87ac96b5e077685fe7c3319c02dc9a9cd99",
+  "outputs/stage10/audit.json": "414e944315f4e3920d56f17a5310e6a52cc24b9f339dbe3da0b8b9c7f37dfa6e",
+  "outputs/stage10/comparison.csv": "015003a741d32c921a61f0e3c91a94ae794b0d4edb5f3040d83b802f0173a4b4",
+  "outputs/stage10/decoders.json": "18e307ac6e5bc46204fd846d1899d3f0044a78d8c1abf622118c7520fb1433f6",
+  "outputs/stage10/drift_order.json": "0adc713e047ab9e4c08e105b5047d2fb465a3900939454fcdb234263095b4ad8",
+  "outputs/stage10/dss.csv": "4038a368b55e2d3edb0d9239ca6fbbc42e9bc97a6cf98a36e6f7eeb849ba828a",
+  "outputs/stage10/dss.json": "d55e3a84b913a334a56d02bda69ce5e39c256c4c041aa215ff5c10e19b3a117a",
+  "outputs/stage10/experiment.html": "e946676dc25f366419e38efff9a98470bd6cf691f07d474648bf6148fdffab9d",
+  "outputs/stage10/frontier.csv": "2bbaa3cecbdca70ffd0f3ff4003f82608b9214bc7ec3d94d7b3b77300c81cb7f",
+  "outputs/stage10/groups.csv": "b7fb7db409f7aff7fe5295aa20bdff30dbd85ec785aab7bdae305ebbdd11821d",
+  "outputs/stage10/menus.json": "33b0e47cfbec8cdbed4874b371efdcd6d568d97c4046c81ade808e233f1db803",
+  "outputs/stage10/mixed_order.json": "9f41799c24be09358fdaa164f421805cb418888f76bcb78a703c50c7942b0b20",
+  "outputs/stage10/transfer.csv": "7cd6ab5ce18d6720a92f7862c462d80b1814b93fa36e1c24996d882971be918e"
+}

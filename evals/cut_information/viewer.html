@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>看得见总电流，看得见重载位置吗？</title>
+<style>
+*{box-sizing:border-box}body{background:#eff5f5;color:#153853;margin:auto;max-width:970px;padding:30px 16px;font:16px/1.7 "Microsoft YaHei",sans-serif}
+section{background:#fff;border-radius:16px;border:1px solid #d8e4e4;margin:20px 0;padding:clamp(14px,3vw,28px)}
+h1,h2,p{margin:0 0 12px}h1{font-size:clamp(24px,4vw,36px)}h2{font-size:21px}
+.row{display:flex;gap:18px;flex-wrap:wrap}.row>*{flex:1 1 210px}p,small{color:#526e82}
+button,select{background:#fff;color:#153853;border-radius:7px;border:1px solid #c3d5dc;padding:7px 10px;font:inherit}
+button{background:#007568;color:#fff;cursor:pointer}b,strong{color:#007568}
+.card{background:#edf7f4;border-radius:10px;padding:15px;margin:12px 0}input,select{width:100%;accent-color:#007568}
+#choices{display:flex;gap:12px;margin:10px 0}#choices>div{flex:1;border-radius:8px;padding:14px}
+.ok{background:#e6f4ee;color:#007568}.fail{background:#fcebe4;color:#aa4120}
+#phasor{font:14px/1.8 Consolas,monospace;white-space:pre-wrap}#dots{display:grid;grid-template-columns:repeat(auto-fit,minmax(26px,1fr));gap:4px;margin:16px 0}
+#dots span{text-align:center;border-radius:4px;background:#e1ebef}#dots .on{background:#007568;color:#fff}
+#rule{font-size:19px;font-weight:bold;margin:15px 0;padding:13px;border-radius:8px}
+</style><body><b>VOLTPILOT　/　研究备忘录 04</b><h1>知道源端电流，能选对安全相吗？</h1>
+<section><h2>01　互换两条支路的负荷</h2>
+<p>5 母线算例。两条末端线阻抗相同，只有 U 的限流为 52 A。必须在 U 端新增 6 kW，二选一。</p>
+<button id="swap">交换 U 和 W 的负荷</button><div class="row"><div class="card" id="loads"></div><div class="card">源端复电流（A）<div id="phasor"></div></div></div>
+<div id="choices"></div><small>每项显示动作后 U 支路的最大相电流。交换前后，上游三相复电流一致，安全动作相反。</small></section>
+<section><h2>02　只留一条干线热限</h2>
+<p>另一组网络，m 对支路共享 6 kW，全部 U 统一选择 A 或 B。统计 U 端 A 重载和 B 重载的对数，数量差的绝对值称为票差。滑块调整事先保证的最小票差。</p>
+<div class="row"><label>支路对数 m<select id="m"></select></label><label>最小票差　<b id="g"></b><input id="gap" type="range" min="1" step="2" max="63" value="43"></label>
+<label>每叶每相独立波动<select id="wide"><option value="1">±10/m W（宽）</option><option value="0">±0.1/m W（窄）</option></select></label></div>
+<div id="rule"></div><div id="dots"></div><small id="key"></small>
+<div class="row"><div id="margin" class="card"></div><div id="amp" class="card"></div></div>
+<p id="why"></p>
+<small>仅使用动作前静态读数。一个电压测点可读一个母线三相，一个电流测点可读一条支路三相。绿色为一种最少电压配置所选的 U 端。热限由对半工况校准，电流通道误差 ±1 A，电压 ±0.002 pu。电流通道结论按窄波动显示。</small></section>
+<small>离线合成算例，不作为接入许可。计算结果与条件见同目录 report.pdf。</small>
+<script>
+const data=__DATA__,el=id=>document.getElementById(id)
+let x=0
+function pair(){
+ const a=data.witness[x]
+ el("loads").innerHTML="动作前有功（kW）<br>"+[3,4].map((i,j)=>(j?"W":"U")+"　"+a.watts[i].map((v,p)=>"ABC"[p]+" "+v/1000).join("　")).join("<br>")
+ el("phasor").textContent=a.source_real_imag.map(([r,i],j)=>"ABC"[j]+"  "+r.toFixed(6)+(i<0?" − ":" + ")+Math.abs(i).toFixed(6)+"i").join("\n")
+ el("choices").innerHTML=a.actions.map(z=>'<div class="'+(z.passed?'ok':'fail')+'">接 '+z.phase+" 相　"+Math.max(...z.amps).toFixed(3)+" A<br>"+(z.passed?"满足约束":"热限越界")+"</div>").join("")
+}
+el("swap").onclick=()=>{x=1-x;pair()}
+el("m").innerHTML=data.shared.map(z=>'<option value="'+z.k+'">'+z.k+" 对 · "+z.n+" 母线</option>").join("")
+el("m").value="63"
+function draw(){
+ const m=+el("m").value,r=data.shared.find(z=>z.k===m),w=+el("wide").value
+ const g=+el("gap").value,d=r.gaps[(g-1)/2],ok=!w||d.wide_feasible
+ el("g").textContent=g
+ el("rule").className=ok?"ok":"fail"
+ el("rule").textContent=ok?"最少 "+d.meters+" 个电压测点，最终指令只需 1 位":"存在两相均过载的负荷，任何量测都无法补救"
+ el("dots").innerHTML=ok?Array.from({length:m},(_,i)=>'<span class="'+(i<d.meters?'on':'')+'">'+(i+1)+'</span>').join(""):""
+ el("key").textContent=ok?"测前 "+d.meters+" 对，余下 "+(m-d.meters)+" 对可以不测。":"最小票差至少调到 "+r.gaps.find(z=>z.wide_feasible).g+"，宽波动下才能保证物理可行。"
+ el("margin").textContent=ok?"最小热限裕量"+(w?"（外包络下界） ":"（中心值） ")+(1000*(w?d.wide_margin_lb_A:d.margin_A)).toFixed(3)+" mA":"此时增加仪表没有帮助"
+ el("amp").textContent="窄波动下仅测电流　"+(r.current_sites?d.meters+" 处即可":"全网仍不足")
+ el("why").textContent=ok?"对所测各 U 端，A 相电压低于 0.994 pu 记为 A 重载。哪一相重载较少，就统一接入哪一相。漏测对数严格小于票差，不能改变多数方向。":"负荷同时向上偏移时，最接近对半的允许状态会使瞬时电流在两种指令下都超过限值。"
+ return ok?d.meters:null
+}
+el("m").onchange=()=>{el("gap").max=el("m").value;el("gap").value=1;draw()}
+el("gap").oninput=el("wide").onchange=draw
+pair();draw()
+</script></body></html>

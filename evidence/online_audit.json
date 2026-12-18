@@ -1,0 +1,16 @@
+{
+  "n_drift_centers": 6336,
+  "n_valid_background_centers": 6334,
+  "frozen_both_expired": 142,
+  "frozen_both_exact_viol": 128,
+  "frozen_update_expired": 38,
+  "global_ood_vi_1_exact_viol": 5,
+  "global_ood_vi_1_worst_cap": 0.915386,
+  "global_ood_vi_2_exact_viol": 2,
+  "global_ood_vi_2_worst_cap": 0.884269,
+  "band_ood_vi_2_exact_viol_valid_bg": 0,
+  "band_ood_vi_abstain_exact_viol": 0,
+  "opendss_checks": 64,
+  "opendss_max_pu": 9.055778349420507e-11,
+  "opendss_max_A": 1.1245634823353612e-07
+}

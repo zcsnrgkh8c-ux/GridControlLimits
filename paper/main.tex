@@ -1,0 +1,406 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\pu}{\,\text{pu}}
+
+\begin{document}
+
+\title{Information Limits of Safe Load Interconnection in Unbalanced Four-Wire Distribution Grids: Contraction Certificates, Communication Frontiers, and Online OOD Fallbacks}
+
+% NOTE FOR SUBMISSION:
+% - Single-blind venues (IEEE TSG, IEEE TPWRS, EPSR): fill in affiliation below.
+% - Double-blind venues (e.g., ACM e-Energy): replace the author block below with:
+%   \author{Anonymous Author(s)}
+\author{Yicheng~Zhang%
+\thanks{Manuscript drafted December 2026. Author affiliation and contact email to be finalized prior to journal submission (or anonymized for double-blind conference review). Code, verification tests, and audit artifacts are organized in the companion repository \texttt{GridControlLimits}.}}
+
+\markboth{IEEE Transactions Manuscript Draft (Pre-Submission)}%
+{Information Limits of Safe Load Interconnection in Unbalanced Four-Wire Distribution Grids}
+
+\maketitle
+
+\begin{abstract}
+Accelerating the interconnection of single-phase electric vehicles and flexible loads in low-voltage (LV) distribution grids is increasingly constrained by sparse real-time telemetry rather than physical hosting capacity alone. Prior studies focus either on full network observability or on heuristic voltage-based rules, leaving open a fundamental operational question: \emph{how much real-time information is strictly required to guarantee safe load interconnection, and how much capacity is lost when future load trajectories cannot be accurately predicted?} This paper establishes an end-to-end physical and information-theoretic framework grounded in explicit four-wire Carson power flow and Banach contraction-map certificates. First, we prove that safe control requires strictly less information than future-state prediction whenever all states compatible with a noisy sensor message share a common certified phase-and-curtailment action. Second, we expose a low-impedance observability paradox: reducing line resistance increases physical hosting capacity yet compresses phase-voltage signatures below meter noise floors; under four-wire Carson return, neutral-shift amplification ($2.67\times$) resolves single-phase-heavy ambiguity while leaving two-phase-heavy states blind with a $-29.2\%$ capacity collapse. Third, across 28 real non-synthetic European LV feeders, 392 operating groups, and 8,112 operating centers verified by 304 independent four-wire OpenDSS audits (voltage error $<10^{-10}\pu$), we show that certificate-triggered phase switching and curtailment with an average budget of only 0.5 added uplink bits per request preserves 92.69\% and 94.15\% of requested power with zero uncertified positive-power commands. Finally, a forensic audit of blind cross-window rule transfer reveals why higher-resolution 2-bit frozen rules fail $3.7\times$ more frequently under seasonal load drift than 0-bit rules (142 vs.\ 38 expired centers), and demonstrates a zero-leakage online out-of-distribution (OOD) voltage-plus-current guard that cuts valid-background nominal violations from 126 to 0--1 under two-sided adversarial meter noise while retaining 83.43\%--88.43\% of requested power.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Distribution grid hosting capacity, four-wire unbalanced power flow, limited communication, contraction-map certificates, out-of-distribution safety fallback, task-sufficient sensing.
+\end{IEEEkeywords}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\IEEEPARstart{T}{he} rapid electrification of residential heating and single-phase electric vehicle (EV) charging is pushing European and global four-wire low-voltage (LV) distribution feeders toward their voltage and thermal boundaries. Conventional interconnection studies either impose static worst-case power limits—sacrificing substantial hosting capacity—or assume pervasive advanced metering infrastructure (AMI) and low-latency state estimation. In operational LV networks, however, utilities rarely possess synchronized real-time measurements at every customer node, accurate conductor geometry surveys, or reliable forecasts of short-term demand surges.
+
+This operational reality raises three tightly coupled questions at the intersection of power systems physics and control under communication constraints:
+\begin{enumerate}
+    \item \textbf{Control vs.\ Prediction Information Gap:} When identical historical measurements can branch into contradictory future load trajectories—causing a static interconnection rule to succeed in one branch and violate limits in another—must the controller accurately forecast which branch will occur, or can a common certified action guarantee safety with far fewer bits?
+    \item \textbf{Physical Observability Fragility:} How do four-wire mutual impedance, explicit neutral return drop, feeder reinforcement (lower line impedance), upstream voltage shifts, and per-conductor thermal limits alter the minimum sensing and communication needed for certified interconnection?
+    \item \textbf{Blind Distribution-Shift Resilience:} When an offline communication-and-control table is deployed blindly onto future operating windows exhibiting demand growth and line-resistance drift, why do finer multi-bit policies degrade faster than coarse policies, and can a zero-leakage online guard recover physical safety without peeking at test data?
+\end{enumerate}
+
+\subsection{Related Work and Novelty Boundaries}
+The interplay between limited sensing, communication rate, and distribution-grid voltage control has been studied from several complementary perspectives. Mora and Steinke~\cite{mora2021minimal} characterized minimal sensor and actuator sets required to regulate linearized power flow, while Bolognani \emph{et al.}~\cite{bolognani2019need} established structural conditions under which local feedback cannot substitute for communication in voltage regulation. Rate-constrained and quantized feedback controllers for distribution voltage regulation were developed by Magn{\'u}sson \emph{et al.}~\cite{magnusson2019voltage} and Liu \emph{et al.}~\cite{liu2019hybrid}. On the phase-management side, measurement-based phase identification~\cite{therrien2021phase}, EV phase shifting~\cite{lico2015phase,alvarez2016voltage}, and probabilistic phase balancing for PV hosting capacity~\cite{aydin2026probabilistic} improve feeder utilization but generally rely on point estimates or nominal simulations rather than certified all-state nonlinear enclosures.
+
+Most closely related in application scope is the recent flexible interconnection framework of Gu, Qin, and Kekatos~\cite{gu2026flexible}, which accelerates load interconnection in partially measured distribution grids by mapping unmonitored feeder uncertainty into safe flexible dispatch policies. In abstract control and information theory, set-cover formulations of minimal control information and task-sufficient sensing have been formalized through invariant covers~\cite{gao2021invariant}, invariance entropy~\cite{zhong2023invariance}, hypergraph function-computation source coding under maximal distortion~\cite{basu2022hypergraph}, and calibration-aware task-sufficient sensing for nonlinear uncertain plants~\cite{wang2026calibration}.
+
+We explicitly do \emph{not} claim novelty for abstract set-cover cardinality bounds in isolation, which are established in~\cite{gao2021invariant,basu2022hypergraph,wang2026calibration}. Instead, this paper makes four concrete contributions specific to unbalanced four-wire LV distribution grids:
+\begin{itemize}
+    \item \textbf{Exact Four-Wire Contraction Certificates:} We couple a 50~Hz modified Carson four-wire explicit-neutral power-flow formulation with a Banach contraction-map enclosure (\texttt{Tube}) that certifies continuous power ramps $[0, P_{\text{cmd}}]$ simultaneously over $\pm 1\%$ complex-power perturbation disks at every active load, independently audited against full four-conductor OpenDSS across 304 checkpoints (voltage error $<10^{-10}\pu$, current error $<1.2\times 10^{-7}$~A).
+    \item \textbf{Neutral-Shift Resolution and Survival of the Low-Impedance Paradox:} We show analytically and numerically why feeder reinforcement ($R: 0.05 \to 0.01\,\Omega$) creates a sensing-induced capacity collapse under noisy voltage meters, and prove that explicit neutral return amplifies phase-voltage spread by $2.67\times$—dissolving the paradox for single-phase-heavy loads (Group~I) while preserving a $-29.2\%$ collapse for two-phase-heavy loads (Group~II) across all voltage and ampacity stress modes.
+    \item \textbf{Exact Bit-Budget Pareto Frontier on 28 Real European Feeders:} Across 392 operating groups (8,112 scenario centers) constructed from non-synthetic European rural and urban LV feeders~\cite{tegene2023european}, we solve an exact group-level dynamic program showing that certificate-triggered phase switching plus curtailment requires an average of only $0.5$ added uplink bits per request to retain 92.69\% (mixed futures) and 94.15\% (drift windows) of requested power with zero uncertified positive-power commands—compared to 677 and 1,277 nominal violations under static rules.
+    \item \textbf{Forensic Cross-Window Failure Diagnosis and Zero-Leakage Online OOD Fallback:} We dissect why frozen 2-bit decoders suffer $3.7\times$ more certificate expirations under blind temporal transfer than 0-bit decoders (142 vs.\ 38), expose the $9\times$ signal-to-noise advantage of substation current monitoring over voltage monitoring for urban load surges, and establish a zero-magic-constant online OOD guard evaluated under strict two-sided adversarial meter noise.
+\end{itemize}
+
+% ============================================================================
+\section{Four-Wire Physical Model and Contraction Certificates}
+\label{sec:physics}
+
+\subsection{Explicit Four-Wire Carson Network Model}
+We consider radial four-wire European LV feeders supplied by a distribution transformer at nominal line-to-line voltage $400$~V (phase-to-neutral base $E = 400/\sqrt{3}\approx 230.94$~V) with balanced source EMF $e_0 = \alpha E [1, e^{-j2\pi/3}, e^{j2\pi/3}]^\top$, where $\alpha \in \{0.98, 1.00, 1.02\}\pu$ models discrete upstream voltage scenarios. Transformer series impedance follows $(0.001 + j0.04)\cdot 400^2 / S_{\text{rated}}$.
+
+Raw public European feeder archives~\cite{tegene2023european} specify diagonal $4\times 4$ series line matrices with zero shunt admittance, omitting conductor spacing, soil resistivity, and per-line ampacities. To stress-test information limits under physically realistic phase-to-phase and phase-to-neutral coupling, we construct a symmetric $4\times 4$ primitive series impedance matrix per kilometer using the 50~Hz modified Carson equations~\cite{cired2006carson} for four untransposed conductors $(A, B, C, N)$ placed at the corners of a $0.30$~m square above earth of resistivity $\rho = 100\,\Omega\cdot\text{m}$:
+\begin{equation}
+    Z_{ij}^{\text{prim}} = \delta_{ij} R_i + \pi^2 f \cdot 10^{-4} + j 4\pi f \cdot 10^{-4} \ln\!\left(\frac{D_e}{D_{ij}}\right),
+    \label{eq:carson}
+\end{equation}
+where $f=50$~Hz, $D_e = 658.37\sqrt{\rho/f}\approx 931.08$~m, $D_{ij}$ ($i\neq j$) is the center-to-center distance, and $D_{ii} = r_{\text{cond},i} e^{-1/4}$ is the geometric mean radius of an equivalent solid circular conductor of cross-sectional area $a_i$.
+
+Because the neutral conductor is grounded solely at the distribution transformer secondary (explicit four-wire return without multi-point earth leakage), Kirchhoff's current law yields $I_N = -(I_A + I_B + I_C)$ on every line segment. Introducing the loop incidence matrix
+\begin{equation}
+    B = \begin{bmatrix} I_3 \\ -\mathbf{1}_3^\top \end{bmatrix} \in \R^{4\times 3}, \qquad Z_{\text{loop}} = B^\top Z^{\text{prim}} B \in \C^{3\times 3},
+    \label{eq:zloop}
+\end{equation}
+yields exact phase-to-neutral loop voltages $V = \mathbf{e} - Z_h I$ while preserving the full neutral-conductor voltage drop and all phase-to-phase and phase-to-neutral mutual inductances. Crucially, the common earth-return resistance term $\pi^2 f \cdot 10^{-4} \mathbf{1}_{4\times 4}$ cancels identically in $B^\top Z^{\text{prim}} B$, whereas neutral self-resistance and mutual reactance differences persist and govern neutral-point shift under unbalance. Per-conductor ampacity proxies are assigned by matching each line's original per-kilometer resistance to the nearest cross-section in the Nexans FR-N1X1G1 cable table ($20^\circ$C DC resistance, $30^\circ$C ampacity in air)~\cite{nexans_frn1x1g1}, yielding 75~A for Stage~01 ($10\,\text{mm}^2$), 450~A ($185\,\text{mm}^2$) and 538~A ($240\,\text{mm}^2$) for baseline feeders, and an explicit 158~A ($35\,\text{mm}^2$) thermal-tightening sensitivity mode (\texttt{thermal158}). Ideal switches carry zero impedance and no thermal cap.
+
+\subsection{Continuous Ramp Contraction-Map Certificate}
+A single-phase interconnection request of power $P_{\text{req}}$ at bus $n$ on phase $a \in \{A, B\}$ must remain physically feasible not merely at its final setpoint, but along the entire continuous ramp $P(\tau) = \tau P_{\text{cmd}}$ for $\tau \in [0, 1]$, and simultaneously over every perturbed background load vector $\tilde{S}$ lying inside the $\pm 1\%$ complex-power disk around the nominal center $S$:
+\begin{equation}
+    \mathcal{D}(S) = \left\{\tilde{S} \in \C^{3N_{\text{act}}} : |\tilde{S}_k - S_k| \le \rho_k := 0.01 |S_k|,\; \forall k \right\}.
+    \label{eq:disk}
+\end{equation}
+Pointwise AC power-flow checks cannot rule out non-monotonic intermediate violations or off-center load excursions. We therefore establish a sufficient contraction-map enclosure directly implemented in \texttt{gridlimits/tube.py}.
+
+Let $Z_a \in \C^{3N_{\text{act}}\times 3N_{\text{act}}}$ be the loop impedance submatrix restricted to active load buses, and $Z_h \in \C^{3N\times 3N_{\text{act}}}$ map active load currents to all network phase-to-neutral bus voltages. Consider a ramp segment between power endpoints $P_l$ and $P_h$ with converged nominal AC solutions $(V_l, I_l)$ and $(V_h, I_h)$ and power residuals $\mathrm{res}_\ell = |S_\ell - V_{\ell,\text{act}}\odot I_\ell^*|$ ($\ell \in \{l,h\}$). Define componentwise linear-interpolation bounds over $\tau \in [0,1]$:
+\begin{align}
+    m &= \min_{\tau \in [0,1]} |(1-\tau)V_l + \tau V_h|, \qquad M = \max(|V_l|, |V_h|), \\
+    b &= \max(|I_l|, |I_h|), \\
+    d &= \rho + \max(\mathrm{res}_l, \mathrm{res}_h) \nonumber\\
+      &\quad + \tfrac{1}{4}\bigl|(V_{l,\text{act}} - V_{h,\text{act}})\odot (I_l - I_h)\bigr| + \eta,
+    \label{eq:tube_d}
+\end{align}
+where $\eta = 10^{-8}$ absorbs numerical slack and the quadratic interpolation identity $(1-\tau)\tau \le \frac{1}{4}$ bounds the cross-product power discrepancy of linearly interpolated voltages and currents over all $\tau \in [0,1]$.
+
+\begin{theorem}[Contraction-Map Continuous AC Certificate]
+\label{thm:tube}
+Let $v = m_{\text{act}}$ and suppose a vector $u \in \R_+^{3N_{\text{act}}}$ satisfies three explicit inequalities:
+\begin{enumerate}
+    \item $v_k - u_k > 1\,\text{V}$ for all active entries $k$;
+    \item defining the current error radius $r = (d + b \odot u)/(v - u)$, the self-map condition $|Z_a| r \le u$ holds componentwise;
+    \item the Lipschitz contraction factor satisfies
+    \begin{equation}
+        q := \left\| |Z_a|\!\left(\frac{b + r}{v - u}\right) \right\|_\infty < 1.
+        \label{eq:contraction}
+    \end{equation}
+\end{enumerate}
+Then for every ramp fraction $\tau \in [0,1]$ and every perturbed load $\tilde{S} \in \mathcal{D}(S(\tau))$, the fixed-point map $T(V) = \mathbf{e}_{\text{act}} - Z_a (\tilde{S}/V)^*$ maps the closed polydisk $\{V : |V - \hat{V}(\tau)| \le u\}$ into itself as a strict contraction, guaranteeing a unique high-voltage AC power-flow solution inside the enclosure:
+\begin{align}
+    |V(\tau) - \hat{V}(\tau)| &\le \Delta V := |Z_h|r + \eta, \\
+    |I_{\text{root}}(\tau) - \hat{I}_{\text{root}}(\tau)| &\le \Delta I_{\text{root}},
+\end{align}
+with each branch phase current bounded by summing $r$ over its downstream subtree and its neutral current radius bounded by the sum of its three phase radii. Consequently, verifying $m - \Delta V > 0.90 E$, $M + \Delta V < 1.10 E$, and all transformer and four-conductor thermal limits with additive uncertainty radii certifies continuous all-state safety across $[P_l, P_h]$.
+\end{theorem}
+
+\begin{proof}[Proof Sketch]
+At any $\tau \in [0,1]$, writing $\hat{V}(\tau) = (1-\tau)V_l + \tau V_h$ and $\hat{I}(\tau) = (1-\tau)I_l + \tau I_h$, exact algebraic expansion gives $|\tilde{S}(\tau) - \hat{V}(\tau)\odot \hat{I}(\tau)^*| \le d$. For any $V$ with $|V - \hat{V}(\tau)| \le u$, triangle inequality yields $|V| \ge v - u > 1$ and $|(\tilde{S}/V)^* - \hat{I}| \le (d + b \odot u)/(v - u) = r$, hence $|T(V) - \hat{V}(\tau)| = |Z_a ((\tilde{S}/V)^* - \hat{I})| \le |Z_a|r \le u$. For any two points $V_1, V_2$ in this polydisk, $|(\tilde{S}/V_1)^* - (\tilde{S}/V_2)^*| \le |\tilde{S}|\,|V_1 - V_2|/(v-u)^2 \le ((b+r)/(v-u))|V_1 - V_2|$, giving contraction constant $q < 1$ in the $\ell_\infty$ norm. Banach's fixed-point theorem secures existence and uniqueness, and monotonicity of $|Z_h|$ and tree-path sums propagates the current radius $r$ to all buses, transformer phases, and four-wire branches.
+\end{proof}
+
+\begin{remark}
+Because double-precision floating-point arithmetic is used rather than formal directed-rounding interval arithmetic, Theorem~\ref{thm:tube} provides a numerically audited contraction certificate rather than a machine-checked formal proof. In all experiments, segments failing contraction are recursively split or conservatively withheld, and endpoints are cross-verified independently in OpenDSS.
+\end{remark}
+
+% ============================================================================
+\section{Formal Information Limits for Safe Control}
+\label{sec:theory}
+
+\subsection{Task-Sufficient Action Covers vs.\ State Prediction}
+Let $\mathcal{S}$ be a finite set of discrete background scenario centers (each carrying its continuous $\pm 1\%$ complex-power disk~\eqref{eq:disk}), and let $\mathcal{A} = \{A,B\} \times \{0, 1, \dots, L\}$ denote the discrete control menu of phase choice $a \in \{A,B\}$ and power level $\ell \in \{0,\dots,L\}$ corresponding to fraction $\ell/L$ of $P_{\text{req}}$ (with $L=10$ in Stage~10, where $\ell=0$ denotes refusal). For each $(s,a)$, let $c(s,a) \in \{0,\dots,L\}$ denote the maximum certified continuous ramp level under Theorem~\ref{thm:tube}.
+
+A sensor with error half-width $\varepsilon$ maps true state $s$ to an admissible noisy reading box $Y_\varepsilon(s) = [y(s)-\varepsilon, y(s)+\varepsilon]$, inducing a set of possible discrete messages $\mathcal{M}(s)$. Conversely, upon receiving message $m$, the controller knows only that the true center lies in the compatible set $\mathcal{S}_m = \{s \in \mathcal{S} : m \in \mathcal{M}(s)\}$. To guarantee zero uncertified positive-power commands across all compatible futures and error realizations, the decoder must issue a common certified action:
+\begin{equation}
+    k_m^\star = \max_{a \in \{A,B\}} \min_{s \in \mathcal{S}_m} c(s,a),
+    \label{eq:minimax}
+\end{equation}
+breaking ties in favor of the legacy static phase $a_0$ (and retaining $a_0$ whenever $a_0$ itself certifies full power $\ell=L$).
+
+\begin{theorem}[Prediction--Control Information Separation]
+\label{thm:cover}
+Fix a target certified level $k \ge 1$ and define the feasibility family $\mathcal{F}_k = \{F_a(k) : a \in \{A,B\}\}$ with $F_a(k) = \{s \in \mathcal{S} : c(s,a) \ge k\}$. Identifying the exact future state $s \in \mathcal{S}$ requires $\lceil \log_2 |\mathcal{S}| \rceil$ bits, whereas guaranteeing certified level at least $k$ via an encoder $m: \mathcal{S} \to \mathcal{M}$ is possible if and only if the induced partition $\{\mathcal{S}_m\}$ refines a cover of $\mathcal{S}$ by sets in $\mathcal{F}_k$. Consequently, the minimum lossless control message rate is $\lceil \log_2 \chi(\mathcal{F}_k) \rceil$ bits, where $\chi(\mathcal{F}_k) \le |\mathcal{A}_{\text{ph}}| = 2$ whenever every $s \in \mathcal{S}$ admits some safe phase. In particular, whenever $\mathcal{S}_m \subseteq F_a(k)$ for some single phase $a$, \emph{zero} additional bits are needed despite complete ambiguity over which future in $\mathcal{S}_m$ will materialize.
+\end{theorem}
+
+Theorem~\ref{thm:cover} specializes the invariant-cover and hypergraph-coding principles of~\cite{gao2021invariant,basu2022hypergraph,wang2026calibration} directly to unbalanced feeder interconnection: only states with \emph{incompatible} certified action sets must be separated by measurements.
+
+\subsection{The Low-Impedance Observability Paradox}
+Consider a symmetric two-bus three-phase feeder ($230$~V base, limits $[0.95, 1.05]\pu$, negative-sequence voltage ratio $\le 2\%$, ampacity $80$~A original / $75$~A rated) evaluated on two three-state cyclic load groups:
+\begin{itemize}
+    \item \textbf{Group I (single-phase-heavy):} cyclic rotations of $(11.5, 2.3, 2.3)$~kW; each state has two lightly loaded phases, so $\chi = 2$ (1 ideal bit suffices).
+    \item \textbf{Group II (two-phase-heavy):} cyclic rotations of $(2.3, 6.9, 6.9)$~kW; each state has a unique safe phase, so $\chi = 3$ (2 ideal bits required).
+\end{itemize}
+
+\begin{proposition}[Low-Impedance Collapse and Neutral-Shift Amplification]
+\label{prop:paradox}
+Let $R$ denote the single-phase line resistance and suppose phase voltages are observed with error half-width $\varepsilon = 0.002\pu$. As $R$ decreases from $0.05\,\Omega$ to $0.01\,\Omega$:
+\begin{enumerate}
+    \item Full-information hosting capacity $C_{\text{full}}(R)$ strictly increases because thermal voltage drop decreases.
+    \item Under an ideal-neutral diagonal line model ($Z = \mathrm{diag}(R+j0.4R)$), the phase-voltage spread shrinks to $1.74\times 10^{-3}\pu$ (Group~I) and $0.87\times 10^{-3}\pu$ (Group~II) at $R=0.01\,\Omega$, both below the indistinguishability diameter $2\varepsilon = 4.0\times 10^{-3}\pu$, collapsing voltage-sensed capacity to the zero-information fixed-action bound in \emph{both} groups.
+    \item Under the explicit four-wire Carson loop model~\eqref{eq:zloop}, unbalanced neutral return current through neutral resistance and mutual inductance amplifies the phase-voltage spread by $2.67\times$ ($4.66\times 10^{-3}\pu$ in Group~I; $2.33\times 10^{-3}\pu$ in Group~II). Group~I therefore escapes the blind zone while Group~II remains strictly blind across all four high-fidelity stress modes.
+\end{enumerate}
+\end{proposition}
+
+\subsection{Exact Group-Budget Dynamic Programming}
+In operational fleets, requests arrive across $G$ heterogeneous feeder-task groups ($G = 296$ mixed-future groups and $G = 96$ drift-window groups in Stage~10). Each group $g$ comprises $n_g$ scenario centers and selects a fixed offline message format $j \in \{0,1,2,3\}$ corresponding to: ($0$) phase-switch + curtail with $b_0=0$ added bits; ($1$) root phase-$A$ low-threshold bit ($V_{0,A} < 0.99\pu$, $b_1=1$); ($2$) high-threshold bit ($V_{0,A} \ge 1.01\pu$, $b_2=1$); or ($3$) both bits ($b_3=2$), all evaluated from one root meter with error $\pm 0.001\pu$ via the union of compatible messages (never treating two threshold comparisons as independent noisy samples). Let $Q_{g,j}$ denote the sum over $s \in \mathcal{S}_g$ of the worst-case certified delivered power (in mW) across all messages $m \in \mathcal{M}_j(s)$.
+
+\begin{proposition}[Exact Communication--Capacity Pareto Frontier]
+\label{prop:dp}
+Because group decoders are chosen independently offline, for any integer total bit budget $B \in \{0, 1, \dots, 2\sum_g n_g\}$, the recursion
+\begin{equation}
+    F_g(B) = \max_{j \in \{0,1,2,3\}:\, n_g b_j \le B} \bigl( F_{g-1}(B - n_g b_j) + Q_{g,j} \bigr)
+    \label{eq:dp}
+\end{equation}
+with $F_0(B) = 0$ computes the exact maximum worst-case certified delivered power achievable with zero uncertified positive-power commands across the discrete menu, and backtracking yields the optimal non-dominated allocation at average rate $\bar{b} = B / \sum_g n_g$.
+\end{proposition}
+
+% ============================================================================
+\section{Benchmarks, High-Fidelity Matrix, and Online OOD Protocol}
+\label{sec:setup}
+
+\subsection{Non-Synthetic European LV Feeders and Stress Modes}
+All multi-bus experiments use Version~1 of the non-synthetic European LV rural (168~h profiles) and urban (24~h profiles) distribution dataset of Tegene \emph{et al.}~\cite{tegene2023european} (CC BY 4.0, SHA-256 verified against the raw archives). Six physics modes are evaluated systematically: \texttt{original} (diagonal line matrices, ideal neutral in Stage~01), \texttt{coupled} ($4\times 4$ Carson~\eqref{eq:carson}--\eqref{eq:zloop} without line thermal limits), \texttt{rated} (\texttt{coupled} plus Nexans conductor ampacities), \texttt{low}/\texttt{high} (\texttt{rated} with $0.98$/$1.02\pu$ upstream source voltage), and \texttt{thermal158} (\texttt{rated} with per-line ampacity tightened to 158~A).
+
+\subsection{Stage 10 Hindsight-Conditioned Control Benchmark}
+Across 28 distinct European LV feeders, we construct two large-scale testbeds under the \texttt{rated} four-wire Carson model with three discrete source voltages $\{0.98, 1.00, 1.02\}\pu$ and continuous $\pm 1\%$ complex-power disks~\eqref{eq:disk}:
+\begin{itemize}
+    \item \textbf{Mixed-Future Set (09):} 296 counterfactual origin groups where identical past local voltages lead to two diverging futures (baseline load vs.\ localized load increment), yielding $296 \times 2 \times 3 = 1{,}776$ operating centers.
+    \item \textbf{Drift-Window Set (07):} 96 operating task windows across 16 feeders (8 rural feeders tested across five 24-h blocks over hours 49--168 with resistance drift $\Delta R \in \{0, 1, 2, 3, 4\}\%$; 8 urban feeders tested over hours 13--24 with $\Delta R = 4\%$), yielding $6{,}336$ operating centers (of which $6{,}334$ have valid background and $2$ share a pre-existing remote undervoltage at \texttt{Rural\_T60264}, hour~154, $0.98\pu$).
+\end{itemize}
+The controller knows the group identity, candidate template, and free legacy local rule phase $a_0$ (with legacy meter error $\pm 0.001\pu$), but does not observe the true member index or exact perturbation inside the $\pm 1\%$ disk.
+
+\subsection{Stage 10b Zero-Leakage Blind Transfer and Two-Sided OOD Audit}
+The main Stage~10 benchmark evaluates conditional capacity when the late-window scenario template is known. To test true blind deployment without hindsight, Stage~10b freezes decoders strictly on the early design window (rural hours 1--48; urban hours 1--12) and evaluates them blindly on all $6{,}336$ late-window drift centers. Zero magic constants and zero test-set tuning are permitted: every online OOD envelope is derived solely from the early training window's root substation three-phase voltage range $[V_{\min}^{\text{early}}, V_{\max}^{\text{early}}]$ and root current magnitude ceiling $I_{\max}^{\text{early}}$ (either conditioned per 2-bit voltage band or pooled globally across the early window), plus protocol-mandated physical limits ($[0.90, 1.10]\pu$, $I_{\text{rated}}$, and meter half-widths $\varepsilon_V = 0.001\pu$, $\varepsilon_I = 1.0$~A).
+
+Crucially, to eliminate optimistic single-sided noise assumptions, every online OOD guard is scored simultaneously under \textbf{two-sided adversarial meter noise}:
+\begin{enumerate}
+    \item \textbf{Safety-Risk Direction (\texttt{ood\_guaranteed}):} Meter noise pushes measurements \emph{inward} toward the early envelope (maximizing missed OOD detections). Fallback triggers for safety credit only when the entire noise box lies strictly outside the early box; expired certificates and exact unperturbed nominal violations are counted under this worst-case safety assumption.
+    \item \textbf{Capacity-Lower-Bound Direction (\texttt{ood\_possible}):} Meter noise pushes measurements \emph{outward} away from the early envelope (maximizing false OOD alarms). Any overlap outside the early box incurs the fallback curtailment penalty in reported worst-case delivered capacity.
+\end{enumerate}
+
+% ============================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{High-Fidelity Stress Audit (Stages 01, 05, and 09)}
+Fig.~\ref{fig:paradox} and Table~\ref{tab:stage01} quantify Proposition~\ref{prop:paradox} at $25$~W resolution. Under ideal neutral return, lowering resistance from $0.05\,\Omega$ to $0.01\,\Omega$ raises full-information capacity from $15.775$ to $16.025$~kW in both groups while collapsing voltage-sensed capacity to $6.825$~kW (Group~I) and $11.425$~kW (Group~II). Switching to four-wire Carson return eliminates the paradox in Group~I across all four stress modes (\texttt{rated}: $14.500 \to 14.850$~kW), because the $2.67\times$ neutral-shift amplification pushes its voltage spread ($4.66\times 10^{-3}\pu$) above the $4.0\times 10^{-3}\pu$ noise diameter. By contrast, Group~II's smaller load unbalance yields a Carson spread of only $2.33\times 10^{-3}\pu$, preserving a $-29.2\%$ voltage-sensed capacity collapse ($14.475 \to 10.250$~kW under \texttt{rated}) alongside rising full-information capacity ($14.475 \to 14.850$~kW).
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig1_carson_paradox.png}
+    \caption{High-fidelity physical audit of the low-impedance observability paradox (Stage~01, $\varepsilon=0.002\pu$). (a)~Phase-voltage signature spread across cyclic rotations vs.\ line resistance $R$: explicit four-wire Carson neutral return amplifies voltage signatures by $2.67\times$, lifting single-phase-heavy Group~I out of the $2\varepsilon = 4.0\times 10^{-3}\pu$ blind zone at $R=0.01\,\Omega$ while leaving two-phase-heavy Group~II strictly blind ($2.33\times 10^{-3}\pu$). (b)~Resulting certified voltage-sensed capacity across all five physics modes: Group~I recovers completely under Carson coupling, whereas Group~II suffers a persistent $-29.2\%$ capacity collapse even as physical hosting capacity rises.}
+    \label{fig:paradox}
+\end{figure*}
+
+\begin{table}[!t]
+\centering
+\caption{Stage 01 Certified Capacity (W, 25~W Grid) at $R=0.05\,\Omega \to 0.01\,\Omega$ Across Five Physics Modes}
+\label{tab:stage01}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Grp & Mode & Full Info (W) & Volt.\ Meter (W) & Fixed (W) & Blind? \\
+\midrule
+\multirow{5}{*}{I}
+ & \texttt{original} & $15775 \to 16025$ & $15775 \to 6825$  & $6575 \to 6825$ & Yes \\
+ & \texttt{coupled}  & $15600 \to 16000$ & $15600 \to 16000$ & $6300 \to 6775$ & No  \\
+ & \texttt{rated}    & $14500 \to 14850$ & $14500 \to 14850$ & $5225 \to 5625$ & No  \\
+ & \texttt{low}      & $14175 \to 14500$ & $14175 \to 14500$ & $4700 \to 5300$ & No  \\
+ & \texttt{high}     & $14850 \to 15200$ & $14850 \to 15200$ & $5550 \to 5975$ & No  \\
+\midrule
+\multirow{5}{*}{II}
+ & \texttt{original} & $15775 \to 16025$ & $15775 \to 11425$ & $11175 \to 11425$ & Yes \\
+ & \texttt{coupled}  & $15575 \to 15975$ & $15575 \to 11375$ & $10925 \to 11375$ & Yes \\
+ & \texttt{rated}    & $14475 \to 14850$ & $14475 \to 10250$ & $9850 \to 10250$  & Yes \\
+ & \texttt{low}      & $14150 \to 14500$ & $14150 \to 9900$  & $9500 \to 9900$   & Yes \\
+ & \texttt{high}     & $14825 \to 15200$ & $14825 \to 10575$ & $10175 \to 10575$ & Yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:stage0509} summarizes the real-feeder stress audit for Stage~05 (meter-budget ladder law) and Stage~09 (mixed-future survival). On \texttt{Rural\_T58808} (remote bus), the staircase relationship between target power and minimum required voltage meters persists under four-wire Carson physics, but the critical boundary shifts substantially: whereas \texttt{original} hits physical infeasibility at $9{,}610$~W (requiring 2 meters at $9{,}593$~W), \texttt{rated} shifts physical infeasibility to $16{,}646$~W and becomes blind even with full-network voltage metering from $16{,}423$~W onward (a $223$~W sensing-limited gap). On \texttt{Urban\_T31614}, tightening line ampacity to 158~A (\texttt{thermal158}) shifts the governing constraint from overvoltage to line thermal limit, collapsing physical infeasibility from $78{,}266$~W to $22{,}151$~W.
+
+Most importantly for Stage~10, re-evaluating all 296 original mixed-future pairs under the \texttt{rated} four-wire Carson model shows that 97 pairs still cause the legacy rule to diverge between safe and unsafe futures at $1.00\pu$ (90 at $0.98\pu$, 10 at $1.02\pu$, 57 under \texttt{thermal158}). Yet among those 97 surviving counterfactual pairs at $1.00\pu$, \textbf{93 of 97 (95.9\%) still share a common safe phase}—providing direct physical proof of Theorem~\ref{thm:cover} on real European feeders. Note also that fewer mixed pairs at $1.02\pu$ does \emph{not} indicate improved safety: 174 of the 296 pairs shift into \texttt{both\_fail}.
+
+\begin{table}[!t]
+\centering
+\caption{Stage 05 First Infeasible Watt and Stage 09 Counterfactual Survival Across Stress Modes}
+\label{tab:stage0509}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Stage 05 Infeasible (W)} & \multicolumn{4}{c}{Stage 09 (296 Counterfactual Pairs)} \\
+\cmidrule(lr){2-3} \cmidrule(l){4-7}
+Mode & \texttt{T58808} & \texttt{T31614} & Mixed & Comm.$^\dagger$ & Safe & Fail \\
+\midrule
+\texttt{original}   & 9,610  & 58,799 & 296 & 282 & 0   & 0   \\
+\texttt{coupled}    & 16,646 & 78,266 & 97  & 93  & 199 & 0   \\
+\texttt{rated}      & 16,646 & 78,266 & 97  & 93  & 199 & 0   \\
+\texttt{low} (0.98) & 14,964 & 67,034 & 90  & 19  & 140 & 66  \\
+\texttt{high} (1.02)& 13,921 & 65,885 & 10  & 9   & 112 & 174 \\
+\texttt{thermal158} & 16,646 & 22,151 & 57  & 52  & 64  & 175 \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+
+\raggedright\scriptsize $^\dagger$Surviving \texttt{mixed} pairs sharing at least one common safe phase. Columns ``Safe''/``Fail'' count \texttt{both\_safe}/\texttt{both\_fail} pairs.
+\end{table}
+
+\subsection{Certificate-Triggered Control and Bit-Budget Pareto Frontier}
+Table~\ref{tab:stage10} compares static rules against certificate-triggered control across all 8,112 operating centers under \texttt{rated} four-wire Carson physics and $\pm 1\%$ complex-power disks. Always granting full power under the legacy static rule produces 677 nominal violations on the mixed-future set (707 centers lacking a full-power certificate) and 1,277 nominal violations on the drift-window set (1,318 uncertified). Simply refusing uncertified full-power requests (\texttt{abstain}) eliminates all uncertified commands but collapses delivered capacity to 10.22\% and 27.85\%.
+
+By contrast, zero-bit continuous-ramp curtailment on the legacy phase (\texttt{curtail}) immediately recovers 86.00\% and 89.69\% of requested power with zero uncertified positive-power commands. Allowing zero-bit certificate-triggered phase switching (\texttt{update}) raises capacity to 87.46\% and 90.02\%. Adding 1 or 2 root-voltage threshold bits further lifts capacity up to the discrete menu ceiling of 94.48\% (mixed) and 94.51\% (drift).
+
+Solving the exact group dynamic program~\eqref{eq:dp} yields 437 non-dominated Pareto allocations (309 mixed, 128 drift), plotted in Fig.~\ref{fig:frontier}. Because communication bits are concentrated solely on groups whose phase choices benefit from upstream-voltage disambiguation, an average budget of just \textbf{0.5 added uplink bits per request} achieves \textbf{92.69\%} (mixed, 50.00\% of centers metered) and \textbf{94.15\%} (drift, 42.61\% metered)—capturing over 94\% of the total achievable 2-bit communication gain while reaching full saturation at only 1.041 and 0.881 bits/request.
+
+\begin{table}[!t]
+\centering
+\caption{Stage 10 Certified Interconnection Capacity and Risk Across 28 Feeders (8,112 Centers)}
+\label{tab:stage10}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{09 Mixed ($n=1{,}776$)} & \multicolumn{3}{c}{07 Drift ($n=6{,}336$)} \\
+\cmidrule(lr){3-5} \cmidrule(l){6-8}
+Policy & Bits & Cap.\ (\%) & Viol.$^\star$ & Ref. & Cap.\ (\%) & Viol.$^\star$ & Ref. \\
+\midrule
+Static (unsafe) & 0     & (100.0) & 677 & 0     & (100.0) & 1,277 & 0     \\
+\texttt{abstain}& 0     & 10.22   & 0   & 1,314 & 27.85   & 0     & 4,536 \\
+\texttt{curtail}& 0     & 86.00   & 0   & 0     & 89.69   & 0     & 144   \\
+\texttt{update} & 0     & 87.46   & 0   & 0     & 90.02   & 0     & 144   \\
+\texttt{low}    & 1.0   & 91.27   & 0   & 0     & 93.48   & 0     & 54    \\
+\texttt{high}   & 1.0   & 92.31   & 0   & 0     & 92.43   & 0     & 102   \\
+\textbf{DP Opt.}& \textbf{0.5} & \textbf{92.69} & \textbf{0} & --- & \textbf{94.15} & \textbf{0} & --- \\
+\texttt{both}   & 2.0   & 94.48   & 0   & 0     & 94.51   & 0     & 54    \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+
+\raggedright\scriptsize $^\star$Nominal exact violations for static; zero uncertified positive-power commands for all safe policies. ``Ref.'' counts centers with at least one message refusing new power.
+\end{table}
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig2_pareto_frontier.png}
+    \caption{Exact communication--capacity Pareto frontier computed by group dynamic programming~\eqref{eq:dp} under zero uncertified positive-power commands (Stage~10). Dashed lines mark zero-bit fixed-phase curtailment (\texttt{curtail}). Concentrating real-time bits only on ambiguity-sensitive groups recovers 92.69\% (mixed futures) and 94.15\% (drift windows) at just 0.5 added uplink bits/request, saturating at 1.041 and 0.881 bits/request.}
+    \label{fig:frontier}
+\end{figure*}
+
+\subsection{Blind Cross-Window Failure Anatomy and Zero-Leakage Online OOD Fallbacks}
+When decoders are frozen strictly on early design windows (rural hours 1--48; urban hours 1--12) and applied blindly to the 6,336 late drift centers, a striking fragility phenomenon emerges (Table~\ref{tab:stage10b} and Fig.~\ref{fig:online}): the frozen 2-bit policy (\texttt{frozen\_both\_2b}) suffers \textbf{142 expired certificates}—\textbf{$3.7\times$ more} than the frozen 0-bit phase-switching policy (\texttt{frozen\_update\_0b}, 38 expired). Forensic audit (\texttt{online\_diagnosis.csv}) reveals three physical root causes:
+\begin{enumerate}
+    \item \textbf{True Physical Overruns Dominate:} 128 of the 142 expired centers (90.1\%) are strict nominal physical violations even without $\pm 1\%$ load perturbation (40 rural, 88 urban), not merely conservative tube-margin shrinkage.
+    \item \textbf{Urban Demand Surge Overwhelms Resistance Drift:} 100 of the 142 failures (70.4\%) occur on urban feeders during the afternoon/evening peak (hours 13--24), where 94/100 exceed the maximum demand seen in hours 1--12 (median late/early demand ratio $1.158$). Hardening the early table against worst-case $+4\%$ line resistance (\texttt{hardened\_dr04}) removes only 11 of 142 expirations (7.7\%).
+    \item \textbf{Over-Tight Partitioning Leaves Zero Slack:} Because the 2-bit rule finely partitions early voltages into aggressive power levels, 138 of 142 failures overshoot the true certified level by exactly \emph{one} 10\% step (2 by two steps, 1 by four, 1 by nine).
+\end{enumerate}
+
+Table~\ref{tab:stage10b} and Fig.~\ref{fig:online}(b) show how zero-leakage online OOD guards resolve this vulnerability under strict two-sided adversarial meter noise:
+\begin{itemize}
+    \item \textbf{Current vs.\ Voltage OOD SNR ($9\times$ Advantage):} A voltage-only band guard (\texttt{band\_ood\_v\_1}) triggers 2,723 possible false alarms yet still misses 58 exact violations (44 urban), because a heavy urban demand surge can pull substation current above its early peak while keeping root voltage inside its $\pm 0.001\pu$ band. By contrast, a substation current-only guard (\texttt{band\_ood\_i\_1}) cuts exact violations to 13 (\textbf{0 urban}) with only 926 possible triggers and 92.75\% worst-case capacity—a $9\times$ tighter true-to-false alarm ratio on urban surges.
+    \item \textbf{Joint $V{+}I$ OOD Guards Dominate Uniform Backoff:} Stepping down by 1 or 2 levels only when root $(V, I)$ exits the early box (\texttt{global\_ood\_vi\_1/2}) achieves \textbf{91.54\%} capacity (3 valid-background violations, $+6.89\%$ over uniform $-1$ backoff) and \textbf{88.43\%} capacity (1 valid-background violation, $+13.78\%$ over uniform $-2$ backoff). Band-conditioned \texttt{band\_ood\_vi\_2} eliminates \textbf{100\% of valid-background violations (0 / 6,334)} while preserving 83.43\% capacity; its lone remaining expired center (\texttt{Rural\_T60264}, head, hour~154) is a pre-existing remote undervoltage prior to interconnection. Full OOD refusal (\texttt{band\_ood\_vi\_abstain}) achieves 0 / 6,336 expirations at 41.65\% capacity.
+    \item \textbf{Why Naive Causal Rolling Expansion Fails:} Naively expanding the early envelope after each completed 24-h block (\texttt{causal\_roll\_band\_vi\_2}) slightly lifts capacity ($83.43\% \to 84.41\%$) but \emph{increases} expirations ($1 \to 3$), because absorbing moderate drift widens the box and dulls sensitivity to subsequent unmonitored peak shifts.
+\end{itemize}
+
+\begin{table}[!t]
+\centering
+\caption{Stage 10b Blind Cross-Window Transfer ($n=6{,}336$) Under Two-Sided Adversarial Meter Noise ($\pm 0.001\pu$, $\pm 1.0$~A)}
+\label{tab:stage10b}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Zero-Leakage Strategy & Cap.\ (\%) & Exp. & Exact & Valid$^\dagger$ & OOD (G / P) \\
+\midrule
+\texttt{frozen\_update\_0b}     & 88.37 & 38  & 33  & 31  & 0 / 0        \\
+\texttt{frozen\_both\_2b}       & 94.80 & 142 & 128 & 126 & 0 / 0        \\
+\texttt{hardened\_dr04}         & 94.65 & 131 & 118 & 116 & 0 / 0        \\
+\texttt{uniform\_backoff\_1}    & 84.65 & 4   & 4   & 2   & 0 / 0        \\
+\texttt{uniform\_backoff\_2}    & 74.65 & 1   & 1   & 0   & 0 / 0        \\
+\midrule
+\texttt{band\_ood\_v\_1}        & 89.51 & 62  & 58  & 56  & 636 / 2,723  \\
+\texttt{band\_ood\_i\_1}        & 92.75 & 13  & 13  & 11  & 704 / 926    \\
+\textbf{\texttt{global\_ood\_vi\_1}} & \textbf{91.54} & \textbf{5} & \textbf{5} & \textbf{3} & 743 / 1,611 \\
+\textbf{\texttt{global\_ood\_vi\_2}} & \textbf{88.43} & \textbf{2} & \textbf{2} & \textbf{1} & 743 / 1,611 \\
+\texttt{band\_ood\_vi\_1}       & 89.04 & 4   & 4   & 2   & 1,025 / 2,951\\
+\textbf{\texttt{band\_ood\_vi\_2}} & \textbf{83.43} & \textbf{1} & \textbf{1} & \textbf{0} & 1,025 / 2,951\\
+\texttt{causal\_roll\_band\_vi\_2}& 84.41 & 3   & 3   & 1   & 832 / 2,329  \\
+\texttt{band\_ood\_vi\_abstain} & 41.65 & 0   & 0   & 0   & 1,025 / 2,951\\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+
+\raggedright\scriptsize $^\dagger$Exact nominal violations among the 6,334 valid-background centers. Cap.\ (\%) is worst-case delivered share under outward noise; OOD (G / P) = guaranteed / possible triggers.
+\end{table}
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig3_online_ood_frontier.png}
+    \caption{Forensic anatomy and blind online mitigation of cross-window transfer failures (Stage~10b, $n=6{,}336$). (a)~Breakdown of the 142 expired centers of the frozen 2-bit rule: 128 are true nominal violations (100 urban afternoon surges), 138 overshoot by a single 10\% step, and resistance drift explains only 7.7\%. (b)~Zero-leakage online safety--capacity frontier under strict two-sided adversarial meter noise: joint substation $(V,I)$ OOD guards dominate uniform backoff by $+6.89\%$ to $+13.78\%$ capacity while driving valid-background violations down to 0--1.}
+    \label{fig:online}
+\end{figure*}
+
+\subsection{Independent OpenDSS and Reproducibility Audit}
+Every computational claim has been audited across three independent verification layers:
+\begin{enumerate}
+    \item \textbf{Four-Conductor OpenDSS Cross-Check (304 Checkpoints):} Rebuilding full four-conductor networks with explicit $4\times 4$ lower-triangular Carson matrices in OpenDSS (\texttt{dss-python}) confirms agreement across 48 Stage~05 boundary endpoints and 192 Stage~10 sampled commands (including 40 phase switches) with maximum phase-voltage discrepancy $4.94\times 10^{-11}\pu$ and maximum four-wire/transformer current discrepancy $1.03\times 10^{-7}$~A. On Stage~10b, 64 additional checkpoints (32 frozen-rule failure cases paired with their \texttt{band\_ood\_vi\_2} fallback actions) match OpenDSS to $9.06\times 10^{-11}\pu$ and $1.12\times 10^{-7}$~A: all 32 frozen commands exhibit strictly negative physical margin, all 31 positive-power mitigated commands restore strictly positive margin, and the lone background-violated case (\texttt{Rural\_T60264}, remote, hour~154) is safely refused at level~0.
+    \item \textbf{Combinatorial Optimality Verification:} An independent audit script enumerates all 49,432 compatible message-state pairs, checks level maximality for every decoder entry, and verifies exact optimality and backtracking of all 437 Pareto frontier points.
+    \item \textbf{Deterministic Repeatability and Automated Suite:} Full end-to-end recomputation reproduces identical SHA-256 digests across all 16 pinned Stage~10 artifacts, and the standalone test suite passes 116/116 automated \texttt{pytest} checks covering Carson matrix symmetry, contraction certificates, DP optimality, and Stage~10b online OOD bounds.
+\end{enumerate}
+
+% ============================================================================
+\section{Scope, Physical Boundaries, and Limitations}
+\label{sec:limits}
+
+Strict clarity on boundary conditions is essential to prevent over-interpretation:
+\begin{itemize}
+    \item \textbf{Surrogate Geometry and Single-Point Grounding:} The $0.30$~m square Carson geometry, $100\,\Omega\cdot\text{m}$ soil resistivity, and Nexans air-rated ampacities are standardized stress-test surrogates rather than utility field surveys. Furthermore, the loop reduction $Z_{\text{loop}} = B^\top Z B$ relies on single-point transformer neutral grounding; multi-grounded protective multiple earthing (PME) grids require explicit nodal ground-admittance modeling.
+    \item \textbf{Conditional vs.\ Unconditional Guarantees:} Stage~10 guarantees zero uncertified positive-power commands conditioned on the specified discrete upstream voltages $\{0.98, 1.00, 1.02\}\pu$, $\pm 1\%$ continuous complex load disks, and known candidate template. Stage~10b relaxes template foresight via zero-leakage blind testing, yet as \texttt{Rural\_T60264} hour~154 demonstrates, substation-only monitoring cannot restore an unmonitored remote node that is already out of bounds before interconnection.
+    \item \textbf{Operational Scope:} Each request is evaluated as an independent one-shot continuous ramp without modeling mechanical phase-switch endurance, switching transients, long-term cable thermal inertia, or inter-temporal load rebound. Bit counts quantify real-time uplink payload bits only, excluding meter capital costs, time synchronization, or offline table distribution.
+\end{itemize}
+
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper demonstrated that safe load interconnection in unbalanced four-wire LV distribution grids requires far less real-time information than accurate future-state prediction. By unifying explicit four-wire Carson physics, Banach contraction-map continuous ramp certificates, exact group dynamic programming, and two-sided adversarial OOD auditing across 28 real European feeders, we established four actionable insights for distribution grid operators: (i)~neutral-shift amplification resolves single-phase-heavy voltage ambiguity under feeder reinforcement, yet two-phase-heavy loads retain a severe $-29.2\%$ observability-induced capacity collapse; (ii)~95.9\% of surviving four-wire counterfactual mixed-future pairs still admit a common safe phase; (iii)~allocating an average of just 0.5 added uplink bits per request preserves 92.69\%--94.15\% of requested power with zero uncertified positive-power commands; and (iv)~under blind temporal drift, pairing frozen multi-bit policies with zero-leakage substation $(V,I)$ OOD fallback guards eliminates the $3.7\times$ fragility penalty of fine partitioning while maintaining 83.43\%--91.54\% capacity. Future work will extend contraction certificates to multi-grounded networks, continuous upstream voltage intervals, and multi-period closed-loop fleet coordination.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

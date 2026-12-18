@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>量测配置实验室 · VoltPilot</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:30px 16px;max-width:980px;font:16px/1.7 "Microsoft YaHei",sans-serif;background:#f2f6f6;color:#143953}
+section{background:white;border:1px solid #d6e5e4;border-radius:14px;margin:22px 0;padding:clamp(14px,3vw,30px)}
+h1,h2,p{margin:0 0 12px}h1{font-size:clamp(24px,4vw,36px)}h2{font-size:21px}small,p{color:#506d7f}b,strong{color:#007968}
+select{border:1px solid #b7cdd3;color:inherit;background:white;border-radius:6px;font:inherit;padding:6px;width:100%}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 260px}
+input{width:100%;accent-color:#007968}#decision,#sweep{background:#eaf5f2;border-radius:8px;padding:13px 16px;font-size:18px;font-weight:bold;margin:16px 0}
+#bars{display:grid;grid-template-columns:58px 1fr 118px;gap:8px;align-items:center;font-size:13px;margin:18px 0}
+.track{position:relative;background:#eef3f3;height:14px}.track i,.track span,.track em{position:absolute;height:100%;left:0}.track span{background:#b8d9da}.track i{background:#007968}.track em{background:#b34c21;width:2px;height:20px;top:-3px}
+#cuts{padding:12px 0}svg{width:100%;display:block;max-height:260px}footer{font-size:13px;color:#526b80}
+</style>
+<body><b>VOLTPILOT　/　研究备忘录 03</b><h1>选对安全相，最少要测几个点？</h1>
+<p>在 7 号母线一次接入 12 kW。每处表计能读取三相电压幅值，必须应对九种负荷模式、连续功率波动与有界量测误差。</p>
+<section><div class="row"><label>网络与相间耦合<select id="tree"></select></label>
+<label>量测误差半宽　<b id="err"></b><input id="eps" type="range" min="0" max="9" step=".05" value="2"></label></div>
+<div id="decision"></div><div class="row"><div><svg id="map" viewBox="0 0 360 232" role="img" aria-label="网络拓扑与基准测点"></svg>
+<small>连线表示父子关系，长度无电气含义。绿色为 ±2‰ 时的最少电压测点示例。0 号母线上游含电源阻抗。</small></div>
+<div><div id="bars"></div><small>每行表示该测点预算下的临界误差（‰）。深绿以内可保证成功，浅色部分尚未闭合，红线是当前误差。达到临界值即失效。</small></div></div>
+<div id="cuts"></div><small>上图固定显示 ±2‰ 的硬件配置。调整误差时重新计算最少表计数的上下界。表计位置可以随预算和误差改变。</small></section>
+<section><h2>只改星形干线电阻，会发生什么？</h2><p>独立实验，固定无互阻抗、±2‰ 误差。滑动查看 169 个实际计算点。</p>
+<label>1 号支路电阻　<b id="res"></b><input id="ohm" type="range" min="0" max="168" step="1" value="46"></label>
+<div id="sweep"></div><p id="details"></p><small>单点临界误差采用交流潮流和独立相端点投影。最少两点时另有双点外包络可行证据。只在本组负荷和约束下适用。</small></section>
+<footer>离线数据 · 标幺值以 230 V 为基准 · 不提供现场控制指令</footer>
+<script>
+const [cases,rows]=__PAYLOAD__
+const el=id=>document.getElementById(id),fmt=x=>(1000*x).toFixed(3)
+el("tree").innerHTML=cases.map((c,i)=>'<option value="'+i+'">'+c.name+'</option>').join("")
+function draw(){
+ const c=cases[+el("tree").value],e=+el("eps").value/1000
+ el("err").textContent="±"+(1000*e).toFixed(2)+"‰"
+ const lo=c.lo.slice(),hi=c.hi.slice()
+ if(c.one!=null){lo[1]=hi[1]=c.one; for(let j=2;j<=9;j++)lo[j]=Math.max(lo[j],c.one)}
+ const first=a=>a.findIndex(v=>v>e)
+ const min=first(hi),max=first(lo)
+ el("decision").textContent=min<0?"即使全网电压都可读，也无法保证选对相":min==max?"最少需要 "+min+" 个电压测点":max<0?"至少 "+min+" 个测点，能否实现仍待判定":"最少测点在 "+min+" 至 "+max+" 个之间"
+ el("bars").innerHTML=lo.slice(1).map((v,k)=>'<span>'+(k+1)+' 处</span><div class="track"><span style="width:'+hi[k+1]*10000+'%"></span><i style="width:'+v*10000+'%"></i><em style="left:'+e*10000+'%"></em></div><span>'+fmt(v)+(v===hi[k+1]?'':' – '+fmt(hi[k+1]))+'</span>').join("")
+ const par=c.t.parent,depth=j=>j===0?0:depth(par[j])+1,ds=par.map((p,j)=>depth(j))
+ const xy=ds.map((d,i)=>[20+d*320/Math.max(...ds),116+28*(ds.slice(0,i).filter(v=>v===d).length-(ds.filter(v=>v===d).length-1)/2)])
+ el("map").innerHTML=xy.slice(1).map(([x,y],i)=>'<path stroke="#9ab3bc" stroke-width="2" d="M'+xy[par[i+1]].join(" ")+' L'+x+' '+y+'"/>').join("")+xy.map(([x,y],i)=>'<g transform="translate('+x+','+y+')"><circle r="13" fill="'+((c.meters||[]).includes(i)?"#007968":"#143953")+'"/><text fill="white" font-size="14" text-anchor="middle" dy="5">'+i+'</text></g>').join("")
+ el("cuts").textContent=c.cuts?"±2‰ 时的比较阈值（pu）　"+c.cuts.map(([j,t])=>Math.floor(j/3)+" 号 "+"ABC"[j%3]+" 相 ≥ "+t.toFixed(6)).join("　"):"±2‰ 时全网电压存在冲突读数。此例可改用源端电流。"
+ return [min,max]
+}
+function sweep(){
+ const q=rows[+el("ohm").value]
+ el("res").textContent=q.R_mohm.toFixed(2)+" mΩ"
+ el("sweep").textContent="考虑负荷波动需 "+q.min_sites+" 个测点，按中心负荷计算需 "+q.nominal_sites+" 个"
+ el("details").textContent="最佳单测点在 "+q.best+" 号母线。交流临界误差由中心工况的 "+fmt(q.nominal)+"‰ 变为含波动的 "+fmt(q.single)+"‰。一阶模型考虑波动后估计为 "+fmt(q.linear_box)+"‰。"
+}
+el("tree").onchange=el("eps").oninput=draw
+el("ohm").oninput=sweep
+draw();sweep()
+</script></body></html>

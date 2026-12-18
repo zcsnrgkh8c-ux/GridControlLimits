@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>容量损失区间 · VoltPilot</title>
+<style>
+*{box-sizing:border-box}body{max-width:970px;padding:26px 15px;margin:auto;background:#eff5f5;color:#153853;font:16px/1.7 "Microsoft YaHei",sans-serif}
+section{padding:clamp(16px,3vw,28px);background:white;margin:20px 0;border-radius:14px;border:1px solid #d2e2e3}
+h1,h2,p{margin:0 0 12px}h1{font-size:clamp(24px,4vw,35px)}h2{font-size:20px}p,small{color:#526e83}b{color:#007568}
+select{font:inherit;color:#153853;background:white;border:1px solid #bccdd4;width:100%;padding:7px;border-radius:7px}
+.grid{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0}.grid>*{flex:1 1 190px}
+#answer{background:#e8f6f2;border-radius:9px;padding:15px;font-size:20px;font-weight:bold;color:#007568}
+#answer.warn{color:#aa431b;background:#fceddf}.card{padding:12px;background:#f3f6f8;border-radius:9px}
+.track{background:#e5eef2;height:14px;position:relative;margin:6px 0 12px}.track i{position:absolute;height:100%;min-width:3px;background:#007568;border-radius:2px}
+#alt i{background:#be4c22}#rule{border-left:3px solid #007568;padding:9px 15px;background:#f0f7f7;margin-top:18px}
+a{color:#006d68}
+</style>
+<body><b>VOLTPILOT　/　研究备忘录 06</b><h1>缺少信息会损失多少安全容量？</h1>
+<p>对比同一组连续负荷下的全信息容量与量测容量。选择不同台区和时段，查看哪些损失已经可以确认。</p>
+<section>
+<label>留出场景（按主试验损失率下界降序）<select id="case"></select></label>
+<div class="grid">
+<label>负荷波动半宽<select id="rho"><option value="0">0%</option><option value="1">±1%</option><option value="2">±5%</option><option value="3">±10%</option></select></label>
+<label>电压量测<select id="mode"><option value="0">不读电压</option><option value="1">早期选定的一处</option><option value="2">全网所有母线</option></select></label>
+<label>仪表误差半宽<select id="eps"><option value="0">±0.5‰</option><option value="1">±2‰</option><option value="2">±5‰</option></select></label></div>
+<p id="note"></p><div id="answer"></div><div class="grid"><div id="full" class="card"></div><div id="info" class="card"></div></div>
+<small>每个母线各相的复负荷独立缩放。全信息指知道全部负荷，量测容量指仅凭所选电压读数安全选相。两项使用相同的物理约束。5% 组另用方向修正收紧了界，跨档区间宽度不能直接解释为真实损失变化。</small>
+</section><section>
+<h2>把早期规则用到后期会怎样？</h2>
+<p>以下固定为主试验条件（负荷 ±5%，一个电压测点，误差 ±2‰）。两根横条表示各时段分别允许最优选相时的损失率范围。</p>
+<div id="dtext"></div><div class="track" id="base"></div><div id="ttext"></div><div class="track" id="alt"></div>
+<small id="axis"></small><div id="rule"></div>
+</section>
+<small>数据来自 <a href="https://data.mendeley.com/datasets/gspyzvvrhm/1">Tegene 等，Mendeley Data v1，CC BY 4.0</a>。合成接入与负荷扰动，采用变压器铭牌限流代理。未验证逐线载流量和现场安全。数值为双精度计算的近似显示。</small>
+<script>
+const data=__DATA__,el=id=>document.getElementById(id),rate=x=>(x*100).toFixed(4)+"%",kw=x=>(x/1000).toFixed(3)
+el("case").innerHTML=data.map((r,i)=>'<option value="'+i+'">'+r.feeder.replace("Urban_","城市 ").replace("Rural_","乡村 ")+" · "+(r.style==="remote"?"远端":"低压首端")+"接入 · 第 "+r.first+"–"+r.last+" 小时</option>").join("")
+el("case").value=0;el("mode").value=1;el("eps").value=1;el("rho").value=2
+function draw(){
+ const r=data[+el("case").value],m=+el("mode").value
+ const [l,h,f,g,i,j]=r.choices[12*m+4*(+el("eps").value)+(+el("rho").value)]
+ el("note").textContent=m===1?"测点为母线 "+r.site_bus+"，由早期窗口选择。":m===0?"固定选一相，误差设置不影响计算。":"全网仅读各相电压幅值，仍可能缺少决策信息。"
+ el("answer").className=l>0?"warn":""
+ el("answer").textContent=(h===0?"零损失已确认":l===0?"尚不能判定是否有损失":"可确认存在损失")+"　"+rate(l)+" – "+rate(h)
+ el("full").textContent="全信息容量　"+kw(f)+" – "+kw(g)+" kW"
+ el("info").textContent="量测容量　"+kw(i)+" – "+kw(j)+" kW"
+ const max=Math.max(.001,r.design_hi*1.07,r.test_hi*1.07)
+ const bar=(a,b)=>'<i style="left:'+100*a/max+'%;width:'+100*(b-a)/max+'%"></i>'
+ el("base").innerHTML=bar(r.design_lo,r.design_hi)
+ el("alt").innerHTML=bar(r.test_lo,r.test_hi)
+ el("dtext").textContent="设计窗　"+rate(r.design_lo)+" – "+rate(r.design_hi)
+ el("ttext").textContent="留出窗　"+rate(r.test_lo)+" – "+rate(r.test_hi)
+ el("axis").textContent="同一横轴 0 至 "+rate(max)+"。"+({inside:"留出区间落在设计区间内。",overlap:"部分重叠，不能确认预测是否准确。",above:"早期上界低于后期下界。",below:"早期下界高于后期上界。"}[r.transfer])
+ el("rule").textContent="把请求固定为 "+kw(r.frozen_W)+" kW 并沿用早期规则。"+({safe:"整段留出负荷盒可保证通过。",unknown:"当前证据不足以判断。",fails:"找到早期规则失败的可达负荷和读数。"}[r.frozen])+(r.new_rule_proven?"沿用原测点、按后期工况重新计算规则即可保证通过。":r.physical==="impossible"?"至少一个后期状态没有可行选相。":"")
+ return [l,h]
+}
+for(const id of ["case","mode","eps","rho"])el(id).onchange=draw
+draw()
+</script></body></html>

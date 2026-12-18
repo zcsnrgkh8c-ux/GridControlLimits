@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通信预算与可保证容量</title><style>
+body{margin:auto;padding:4vw;max-width:1000px;background:#f2f6f6;color:#193c51;font:16px/1.7 "Microsoft YaHei",sans-serif}header{letter-spacing:.18em;color:#087668;font-weight:bold}h1{font-size:clamp(25px,4vw,37px)}section{background:white;margin-top:18px;border-radius:14px;padding:1.5em}main{display:grid;grid-template-columns:1fr 1fr;gap:18px}strong{font-size:34px;color:#006e63}small{color:#516d80}input,svg{width:100%}input{accent-color:#007663}h2{font-size:18px}output{font-weight:bold}p{margin:.65em 0}@media(max-width:640px){main{grid-template-columns:1fr}}a{color:#007663}
+</style><header>GRID CONTROL LIMITS　/　10</header>
+<h1>增加通信，能保留多少接入容量？</h1>
+<section><label for="budget">每次请求的平均附加上行预算　<output id="value"></output> 比特</label>
+<input id="budget" type="range" min="0" max="2" value="0.5" step="0.01"><small>每个组固定传 0、1 或 2 位。小数是分组分配后的平均预算。每档按误差范围内最坏消息计入可保证功率。</small></section>
+<main><section id="mixed"></section><section id="drift"></section></main>
+<p>只显示未证实安全的新增指令为零的策略。橙线为保留原相、只做降额。规则重整定允许切换 A/B 相。平台表明多给预算已无法改善当前菜单。</p>
+<small>有限场景和 1% 复负荷扰动圆盘下的离线结果。提前知道所属情景组，不知道组内实际成员。原有电压表、规则分发和设备费用未计入。漂移窗有 2 个背景本就越限的任务中心，已拒签新增。<a href="frontier.csv">逐点数据</a></small>
+<script>
+const d=__DATA__,el=id=>document.getElementById(id);
+function draw(){
+const b=+el("budget").value;el("value").textContent=b.toFixed(2);
+for (const key of ["mixed","drift"]){
+const rows=d.filter(z=>z.kind===key),v=rows.filter(z=>z.bits_per_request<=b+1e-10).at(-1);
+const X=x=>14+320*x/1.15,Y=y=>151-1100*(y-.85);
+let prev=rows[0].capacity,line=rows.map(z=>{const x=X(z.bits_per_request),p=x+','+Y(prev)+' '+x+','+Y(z.capacity);prev=z.capacity;return p}).join(' ');
+let base=(__BASE__)[key];
+el(key).innerHTML='<h2>'+(key==='mixed'?'09　双结局样本':'07　漂移窗口')+'</h2><strong>'+ (v.capacity*100).toFixed(2)+'%</strong>　可保证容量比例<svg viewBox="0 0 350 190"><path stroke="#aa572c" stroke-dasharray="4 4" d="M14 '+Y(base)+'h320"/><polyline fill="none" stroke="#007668" stroke-width="2.5" points="'+line+'"/><circle cx="'+X(v.bits_per_request)+'" cy="'+Y(v.capacity)+'" r="5" fill="#183a50"/><text x="10" y="180" font-size="12">0</text><text x="253" y="180" font-size="12">1.15 比特</text></svg><p>实际使用 '+v.bits_per_request.toFixed(3)+' 比特／请求</p><p>需读附加电表的中心占 '+(100*v.metered).toFixed(1)+'%</p><p>可能改相 '+v.changed+' 个，可能拒签 '+v.refused+' 个</p><small>比仅降额增加 '+((v.capacity-base)*100).toFixed(2)+' 个百分点</small>';
+}}
+el('budget').oninput=draw;draw();
+</script></html>
