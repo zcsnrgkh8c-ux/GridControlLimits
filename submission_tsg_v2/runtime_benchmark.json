@@ -1,0 +1,50 @@
+{
+  "hardware": {
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "python": "3.12.13",
+    "cpu_count": 32
+  },
+  "feeders": {
+    "count": 28,
+    "buses_min": 26,
+    "buses_median": 73,
+    "buses_max": 117,
+    "active_min": 8,
+    "active_median": 33,
+    "active_max": 57
+  },
+  "offline_1slab_cert": {
+    "centers_per_slab": 2704,
+    "total_seconds_per_slab": 6.63,
+    "per_feeder_s_p50": 0.1,
+    "per_feeder_s_p95": 0.78,
+    "per_feeder_s_max": 0.91,
+    "per_center_ms_mean": 2.45,
+    "per_center_ms_p50": 3.0,
+    "per_center_ms_p95": 6.23
+  },
+  "offline_dp": {
+    "mixed": {
+      "n_groups": 296,
+      "n_frontier_pts": 309,
+      "menu_ms_p50": 43.29,
+      "menu_ms_p95": 45.71,
+      "dp_ms_p50": 19.23,
+      "dp_ms_p95": 20.09
+    },
+    "drift": {
+      "n_groups": 96,
+      "n_frontier_pts": 128,
+      "menu_ms_p50": 138.3,
+      "menu_ms_p95": 143.27,
+      "dp_ms_p50": 3.84,
+      "dp_ms_p95": 4.19
+    }
+  },
+  "online_lookup_guard_us": {
+    "n_trials": 20000,
+    "p50": 0.3,
+    "p95": 0.4,
+    "p99": 0.5
+  }
+}

@@ -22,3 +22,15 @@ paper/*.toc
 paper/*.fls
 paper/*.fdb_latexmk
 paper/*.synctex.gz
+submission_tsg_final/
+submission_tsg_v2/audit_report_cn.md
+submission_tsg_v2/changes_vs_v1.diff
+submission_tsg_v2/audit_gate_result.json
+submission_tsg_v2/*.docx
+submission_tsg_v2/*.aux
+submission_tsg_v2/*.blg
+submission_tsg_v2/*.out
+submission_tsg_v2/*.toc
+submission_tsg_v2/*.fls
+submission_tsg_v2/*.fdb_latexmk
+submission_tsg_v2/*.synctex.gz

@@ -1,0 +1,177 @@
+\pdfsuppressptexinfo=-1
+\documentclass[journal,onecolumn,11pt]{IEEEtran}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Supplementary Material: Measurement-Limited Safe Load Interconnection in Four-Wire Distribution Networks},
+  pdfauthor={Yicheng Zhang},
+  pdfcreator={},
+  pdfproducer={}
+}
+
+\newcommand{\pu}{\,\text{pu}}
+\renewcommand{\thetable}{S-\Roman{table}}
+
+\begin{document}
+
+\title{Supplementary Material for ``Measurement-Limited Safe Load Interconnection in Four-Wire Distribution Networks: Conflict-Set Physics, Contraction Certificates, and Communication Frontiers''}
+
+\author{Yicheng~Zhang%
+\thanks{Y.~Zhang is with the School of Electrical and Automation Engineering, East China Jiaotong University, Nanchang 330013, China (e-mail: 2024021001001108@ecjtu.edu.cn). Code and verification scripts: \url{https://github.com/zcsnrgkh8c-ux/GridControlLimits}.}}
+
+\maketitle
+
+\noindent This companion document archives the extended two-bus physics tables, multi-bus counterfactual survival breakdown, full 28-feeder continuous-source split, fine-grid multi-bus upsizing witness, and independent OpenDSS and combinatorial verification details supporting the main manuscript.
+
+% ============================================================================
+\section*{S-I. Extended Two-Bus Stress Modes and Multi-Bus Survival}
+
+Table~\ref{tab:s_stage01} lists the complete 25~W grid-verified two-bus capacities across all five physics stress modes (ideal neutral, Carson coupled, Carson rated at $1.00\pu$, rated at $0.98\pu$, and rated at $1.02\pu$) underlying Fig.~2 of the main paper. Table~\ref{tab:s_stage0509} reports the multi-bus first infeasible power on two representative feeders (Rural T58808 and Urban T31614) together with survival counts across all 296 constructed counterfactual pairs.
+
+\begin{table}[!h]
+\centering
+\caption{Two-Bus 25~W Grid-Verified Capacity (W) at $R=50 \to 10\,\text{m}\Omega$}
+\label{tab:s_stage01}
+\footnotesize
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Group & Physics Mode & Full Info (W) & Volt.\ Meter (W) & Fixed Phase (W) & Blind at $10\,\text{m}\Omega$? \\
+\midrule
+\multirow{5}{*}{I}
+ & Ideal neutral           & $15{,}775 \to 16{,}025$ & $15{,}775 \to 6{,}825$  & $6{,}575 \to 6{,}825$ & Yes \\
+ & Carson coupled          & $15{,}600 \to 16{,}000$ & $15{,}600 \to 16{,}000$ & $6{,}300 \to 6{,}775$ & No  \\
+ & Carson rated ($1.00\pu$)& $14{,}500 \to 14{,}850$ & $14{,}500 \to 14{,}850$ & $5{,}225 \to 5{,}625$ & No  \\
+ & Rated low ($0.98\pu$)   & $14{,}175 \to 14{,}500$ & $14{,}175 \to 14{,}500$ & $4{,}700 \to 5{,}300$ & No  \\
+ & Rated high ($1.02\pu$)  & $14{,}850 \to 15{,}200$ & $14{,}850 \to 15{,}200$ & $5{,}550 \to 5{,}975$ & No  \\
+\midrule
+\multirow{5}{*}{II}
+ & Ideal neutral           & $15{,}775 \to 16{,}025$ & $15{,}775 \to 11{,}425$ & $11{,}175 \to 11{,}425$ & Yes \\
+ & Carson coupled          & $15{,}575 \to 15{,}975$ & $15{,}575 \to 11{,}375$ & $10{,}925 \to 11{,}375$ & Yes \\
+ & Carson rated ($1.00\pu$)& $14{,}475 \to 14{,}850$ & $14{,}475 \to 10{,}250$ & $9{,}850 \to 10{,}250$  & Yes \\
+ & Rated low ($0.98\pu$)   & $14{,}150 \to 14{,}500$ & $14{,}150 \to 9{,}900$  & $9{,}500 \to 9{,}900$   & Yes \\
+ & Rated high ($1.02\pu$)  & $14{,}825 \to 15{,}200$ & $14{,}825 \to 10{,}575$ & $10{,}175 \to 10{,}575$ & Yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!h]
+\centering
+\caption{Multi-Bus First Infeasible Watt and Counterfactual-Pair Survival}
+\label{tab:s_stage0509}
+\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{First Infeasible Power (W)} & \multicolumn{4}{c}{296 Counterfactual Pairs} \\
+\cmidrule(lr){2-3} \cmidrule(l){4-7}
+Physics Mode & Rural T58808 & Urban T31614 & Mixed & Common Safe & Both Safe & Both Fail \\
+\midrule
+Ideal neutral            & 9,610  & 58,799 & 296 & 282 & 0   & 0   \\
+Carson coupled           & 16,646 & 78,266 & 97  & 93  & 199 & 0   \\
+Carson rated ($1.00\pu$) & 16,646 & 78,266 & 97  & 93  & 199 & 0   \\
+Rated low ($0.98\pu$)    & 14,964 & 67,034 & 90  & 19  & 140 & 66  \\
+Rated high ($1.02\pu$)   & 13,921 & 65,885 & 10  & 9   & 112 & 174 \\
+Thermal 158~A ($35\,\text{mm}^2$) & 16,646 & 22,151 & 57  & 52  & 64  & 175 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section*{S-II. Complete 28-Feeder Continuous-Source Breakdown}
+
+Table~\ref{tab:s_feeders} disaggregates the 16-slab continuous $[0.98, 1.02]\pu$ design across all 28 European LV feeders (16 drift feeders and 12 mixed-future feeders) plotted in Fig.~3(b) of the main manuscript. Overall, 21 of 28 feeders gain capacity at an aggregate $\le 0.5$ added bits/request budget, every feeder stays above 82.5\%, and 9 feeders receive $>0.5$ bits/request while low-gain feeders use $0$ bits. In the frozen three-source off-grid stress test, just two feeders (Rural T245004 and Rural T1065781) represent 12.8\% of off-grid centers yet produce 447 of 497 violations (89.9\%); 16-slab certification eliminates all 497.
+
+\begin{table}[!h]
+\centering
+\caption{Per-Feeder 16-Slab Continuous-Source Capacity, Allocated Bits, and Off-Grid Violations (28 Feeders)}
+\label{tab:s_feeders}
+\footnotesize
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+Set & Feeder ID & Groups & Slab Centers & 0-Bit (\%) & 0.5-Bit (\%) & Gain (pp) & Avg.\ Bits & 3-Src Off-Grid Viol. \\
+\midrule
+Drift & Urban T57479    & 2  & 384   & 76.25 & 82.50 & $+6.25$  & 1.00 & 0   \\
+Drift & Rural T60264    & 10 & 3,840 & 71.04 & 84.23 & $+13.18$ & 0.50 & 0   \\
+Drift & Urban T57663    & 2  & 384   & 85.68 & 87.03 & $+1.35$  & 0.50 & 0   \\
+Drift & Urban T60270    & 2  & 384   & 86.39 & 87.78 & $+1.39$  & 1.00 & 3   \\
+Drift & Urban T41291    & 2  & 384   & 86.93 & 88.08 & $+1.15$  & 1.00 & 10  \\
+Drift & Rural T61387    & 10 & 3,840 & 86.12 & 90.57 & $+4.46$  & 1.00 & 1   \\
+Drift & Urban T1666671  & 2  & 384   & 90.00 & 90.68 & $+0.68$  & 1.00 & 0   \\
+Drift & Urban T54745    & 2  & 384   & 90.00 & 91.46 & $+1.46$  & 0.50 & 0   \\
+Drift & Rural T60297    & 10 & 3,840 & 90.00 & 91.54 & $+1.54$  & 0.50 & 1   \\
+Drift & Rural T245004   & 10 & 3,840 & 90.67 & 92.68 & $+2.01$  & 0.70 & 239 \\
+Drift & Urban T41977    & 2  & 384   & 93.08 & 93.08 & $0.00$   & 0.00 & 0   \\
+Drift & Rural T60276    & 10 & 3,840 & 91.38 & 93.26 & $+1.88$  & 0.20 & 1   \\
+Drift & Urban T62404    & 2  & 384   & 92.31 & 93.63 & $+1.32$  & 0.50 & 0   \\
+Drift & Rural T60238    & 10 & 3,840 & 92.63 & 96.77 & $+4.15$  & 0.40 & 0   \\
+Drift & Rural T59029    & 10 & 3,840 & 96.70 & 97.32 & $+0.62$  & 0.20 & 0   \\
+Drift & Rural T58923    & 10 & 3,840 & 98.96 & 99.53 & $+0.57$  & 0.30 & 0   \\
+\midrule
+Mixed & Urban T62413    & 6  & 192   & 82.93 & 82.93 & $0.00$   & 0.00 & 0   \\
+Mixed & Rural T1065781  & 53 & 1,696 & 80.00 & 82.98 & $+2.98$  & 0.43 & 208 \\
+Mixed & Rural T150401   & 58 & 1,856 & 83.68 & 88.62 & $+4.94$  & 0.93 & 0   \\
+Mixed & Urban T62424    & 1  & 32    & 90.00 & 90.00 & $0.00$   & 0.00 & 0   \\
+Mixed & Urban T62466    & 5  & 160   & 90.00 & 90.84 & $+0.84$  & 0.20 & 0   \\
+Mixed & Rural T150396   & 60 & 1,920 & 84.50 & 90.93 & $+6.43$  & 0.98 & 28  \\
+Mixed & Urban T62488    & 3  & 96    & 93.99 & 93.99 & $0.00$   & 0.00 & 0   \\
+Mixed & Rural T1271174  & 12 & 384   & 92.50 & 94.74 & $+2.24$  & 0.75 & 4   \\
+Mixed & Rural T60288    & 11 & 352   & 97.54 & 97.54 & $0.00$   & 0.00 & 0   \\
+Mixed & Rural T61390    & 63 & 2,016 & 98.62 & 99.10 & $+0.47$  & 0.03 & 2   \\
+Mixed & Rural T58935    & 13 & 416   & 100.00 & 100.00 & $0.00$ & 0.00 & 0   \\
+Mixed & Rural T58941    & 11 & 352   & 100.00 & 100.00 & $0.00$ & 0.00 & 0   \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section*{S-III. Multi-Bus Upsizing Witness, Guard Sensitivity, and Independent Verification}
+
+\subsection*{A. Fine-Grid Multi-Bus Upsizing Witness (Rural T61387, Group 73)}
+Across the 176 eligible European feeder groups (18 feeders, 3,186 centers) with positive-length $185\,\text{mm}^2$-matched segments upgraded to $240\,\text{mm}^2$ ($450 \to 538$~A), zero drops occur at the baseline meter half-width $\varepsilon=1.000\text{ mpu}$ under both 100\% and 120\% request caps. Refining the power ladder step on Rural T61387 Group~73 ($48.318$~kW, 72 centers) confirms via Corollary~1 and Eq.~(12) that a narrow drop interval exists: at $1.02\pu$, hour~74 requires phase~$A$ at 80\% while hour~76 requires phase~$B$, and upsizing shrinks their site phase-$B$ critical half-width from $0.5722574$ to $0.5718098\text{ mpu}$ (width $0.000448\text{ mpu} \approx 0.103\text{ mV}$). Table~\ref{tab:s_g73} shows persistence across ladder refinements; a second narrow drop of $-0.078$~pp occurs on $[2.424020, 2.424715)\text{ mpu}$.
+
+\begin{table}[!h]
+\centering
+\caption{Multi-Bus Upsizing Drop Interval Persistence on Rural T61387 Group 73 ($\varepsilon = 0.572\text{ mpu}$)}
+\label{tab:s_g73}
+\footnotesize
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Ladder Step (pp) & Pre-Upgrade Capacity (\%) & Post-Upgrade Capacity (\%) & Net Change (pp) \\
+\midrule
+1.0   & 80.0   & 79.0   & $-1.000$ \\
+0.1   & 80.0   & 79.8   & $-0.200$ \\
+0.01  & 80.00  & 79.86  & $-0.140$ \\
+0.001 & 80.007 & 79.869 & $-0.138$ ($-66.7$~W) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{B. Cross-Window Guard Outer Bounds and Perturbation Witnesses}
+Under pre-connection outer radii $(\Delta V_0/E, \Delta I_0)$ across the 6,334 valid-background late drift centers, Band OOD $-2$ (site $V$, root $I_0$) maintains 0/6,334 possible valid-background expirations at 82.50\% capacity (1,025 guaranteed / 2,951 possible triggers), whereas Global OOD $-2$ incurs 3/6,334 at 87.90\% (743 / 1,611 triggers). Under nominal-load meter-noise-only reading scopes, Global OOD $-2$ valid-background exceedances fall from 1 to 0, while Frozen 2-bit falls from 126 to 125. However, the single Global OOD $-2$ exceedance on Rural T60264 (head site, group 73, hour 92, $\Delta R=+1\%$, $\alpha=1.00\pu$) is physically reachable under a $-0.7\%$ load perturbation ($\times 0.993$) and meter bias ($+0.000995\pu$, $-0.9$~A): OpenDSS confirms Global OOD $-2$ grants 100\% (100.107\% transformer loading), whereas Band OOD $-2$ backs off to 80\% (88.847\%). Similarly, in the 16-point endpoint-inclusive discrete-source ablation ($r=0$), Rural T60297 (head site, group 121, hour 141, $\Delta R=+3\%$, $\alpha=0.99\pu$, load $\times 1.009$, reading $+0.0008\pu \Rightarrow 0.990155\pu$) yields 100.038\% transformer loading under discrete sampling versus 89.412\% under 16-slab certification.
+
+\subsection*{C. Independent OpenDSS and Combinatorial Verification Summary}
+Table~\ref{tab:s_verify} summarizes the independent four-conductor OpenDSS cross-checks (built from shared physical surrogates) and combinatorial verification tests archived in the companion repository.
+
+\begin{table}[!h]
+\centering
+\caption{Independent OpenDSS and Combinatorial Verification Summary}
+\label{tab:s_verify}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Verification Suite & Scope / Solves & Max Voltage Error & Max Current Error \\
+\midrule
+Discrete-source checkpoints (stress + multi-bus) & 240 checkpoints & $4.94 \times 10^{-11}\pu$ & $1.03 \times 10^{-7}$~A \\
+Cross-window OOD guard paired audit & 32 pairs (64 solves) & $9.06 \times 10^{-11}\pu$ & $1.12 \times 10^{-7}$~A \\
+Continuous-source 497-case paired audit & 497 pairs (994 solves) & $3.49 \times 10^{-11}\pu$ & $1.16 \times 10^{-7}$~A \\
+Perturbed transformer-loading witnesses & 2 feeders (T60297, T60264) & $<10^{-10}\pu$ & $<10^{-6}$~A \\
+Combinatorial \& DP frontier enumeration & 49,432 pairs / 437 frontier pts & Exact integer match & --- \\
+Automated regression test suite & 129 unit \& integration tests & All passed & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

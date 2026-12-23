@@ -67,29 +67,50 @@ class Tube:
             values.append(1-(abs(self.c.currents(pt.i))/self.c.limits).max((1,2)))
         return np.stack(values,axis=1)
 
-    def enclose(self,l,h,radius,*,detail=False):
-        """Return all-state safety, all-state failure, radii and contraction check."""
+    def enclose(self,l,h,radius,*,detail=False,source_radius=0.):
+        """Return all-state safety, all-state failure, radii and contraction check.
+
+        When ``source_radius > 0``, certifies simultaneously across the continuous
+        upstream source-voltage interval ``[alpha0 - source_radius, alpha0 + source_radius]``
+        by adding ``de = source_radius * E`` into the Banach self-map and voltage envelope.
+        """
         m=floor_abs(l.v,h.v)
         M=np.maximum(abs(l.v),abs(h.v))
         b=np.maximum(abs(l.i),abs(h.i))
         d=(radius+np.maximum(l.residual,h.residual)
            +.25*abs((l.v[:,self.cols]-h.v[:,self.cols])*(l.i-h.i))+1.e-8)
         v=m[:,self.cols]
-        u=np.zeros_like(v)
-        # Iterate for efficiency only. The verified self-map and contraction
-        # inequalities below, rather than the iteration count, are the certificate.
-        for _ in range(7):
-            prev=u
-            u=((d+b*u)/np.maximum(1.,v-u))@self.za.T
-        u+=np.max(abs(u-prev),axis=1,keepdims=True)*2+1.e-8
-        den=np.maximum(v-u,1.)
-        r=(d+b*u)/den
-        q=(((b+r)/den)@self.za.T).max(1)
-        ok=((v-u>1).all(1)&(r@self.za.T<=u).all(1)&(q<1))
-        if not ok.all():
-            raise ArithmeticError("No contraction certificate, split or withhold")
-        self.max_q=max(self.max_q,float(q.max()))
-        dv=r@self.zh.T+1.e-8
+        if source_radius:
+            de=float(source_radius)*E
+            u=np.full_like(v,de)
+            for _ in range(10):
+                prev=u
+                u=de+((d+b*u)/np.maximum(1.,v-u))@self.za.T
+            u+=np.max(abs(u-prev),axis=1,keepdims=True)*2+1.e-8
+            den=np.maximum(v-u,1.)
+            r=(d+b*u)/den
+            q=(((b+r)/den)@self.za.T).max(1)
+            ok=((v-u>1).all(1)&(de+r@self.za.T<=u).all(1)&(q<1))
+            if not ok.all():
+                raise ArithmeticError("No contraction certificate, split or withhold")
+            self.max_q=max(self.max_q,float(q.max()))
+            dv=de+r@self.zh.T+1.e-8
+        else:
+            u=np.zeros_like(v)
+            # Iterate for efficiency only. The verified self-map and contraction
+            # inequalities below, rather than the iteration count, are the certificate.
+            for _ in range(7):
+                prev=u
+                u=((d+b*u)/np.maximum(1.,v-u))@self.za.T
+            u+=np.max(abs(u-prev),axis=1,keepdims=True)*2+1.e-8
+            den=np.maximum(v-u,1.)
+            r=(d+b*u)/den
+            q=(((b+r)/den)@self.za.T).max(1)
+            ok=((v-u>1).all(1)&(r@self.za.T<=u).all(1)&(q<1))
+            if not ok.all():
+                raise ArithmeticError("No contraction certificate, split or withhold")
+            self.max_q=max(self.max_q,float(q.max()))
+            dv=r@self.zh.T+1.e-8
         di=self.root(r)+1.e-8
         if (m-dv<=.8*E).any():
             raise ArithmeticError("Cannot identify high branch")
